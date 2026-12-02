@@ -77,7 +77,6 @@ CONTAINS
 
     END Function CheckIntersect
 
-
     Function Intersect(P1,P2, Q1,Q2)       ! Check if the segment (P1,P2) intersects with the segment (Q1,Q2)
         IMPLICIT NONE
         REAL(prec), DIMENSION(2) :: Intersect
@@ -118,7 +117,7 @@ CONTAINS
 
         subs1 = B-A
         subs2 = C-A
-        Signed_Surface = 0.5_prec*(det(subs1,subs2))
+        Signed_Surface = 0.5_prec*(det(subs1,subs2)) + eps0
     END FUNCTION Signed_Surface
 
     FUNCTION Coord_Bary(A,B,C,P)  ! Calcul les coordonnées barycentriques du point P dans le triangle ABC
@@ -352,6 +351,67 @@ CONTAINS
 
     END SUBROUTINE hash_add
 
+    SUBROUTINE hash_suppr(iVer1,iVer2,iTri, Msh)
+        IMPLICIT NONE
+        TYPE(Mesh), INTENT(INOUT) :: Msh
+        INTEGER, INTENT(IN) :: iVer1,iVer2, iTri
+
+        INTEGER :: i_hsh, j_hsh, i_bef, key
+        INTEGER :: i
+        LOGICAL :: ToDelete
+
+        i_hsh = Hash_find(iVer1,iVer2,Msh)
+        IF(i_hsh == 0) THEN; STOP "ERROR: DELETING A NON EXISTING ELEMENT, IGNORED"
+        ELSE;
+            ToDelete = .False.
+            IF((Msh%LstObj(i_hsh,3) .NE. 0 .AND. Msh%LstObj(i_hsh,4)  ==  0) .OR. &
+            &  (Msh%LstObj(i_hsh,3) == 0   .AND. Msh%LstObj(i_hsh,4) .NE. 0)) ToDelete = .TRUE.
+
+            IF(ToDelete) THEN !we redo the chain
+                key = iVer1 + iVer2
+                j_hsh = Msh%Head(key); i_bef = 0
+
+                DO WHILE (j_hsh .NE. i_hsh .AND. j_hsh .NE. 0)
+                    i_bef = j_hsh; j_hsh = Msh%LstObj(j_hsh,5)
+                END DO
+
+                IF(j_hsh == 0 .AND. i_bef .NE. 0) STOP " ERROR : element not encountered, primary chain was not created correctly \n "
+                
+                IF(i_bef == 0 ) THEN; Msh%Head(key) = Msh%LstObj(i_hsh,5)
+                ELSE; Msh%LstObj(i_bef,5) = Msh%LstObj(i_hsh,5) ! linking past and future skipping the present
+                ENDIF
+
+                key = Msh%LstObj(Msh%NbrObj,1) +  Msh%LstObj(Msh%NbrObj,2)
+                j_hsh = Msh%head(key); i_bef = 0
+                DO WHILE(j_hsh .NE. Msh%NbrObj .AND. j_hsh .NE. 0)
+                    i_bef = j_hsh; j_hsh = Msh%LstObj(j_hsh,5);
+                END DO
+
+                IF(j_hsh == 0 .AND. i_bef .NE. 0 ) STOP " ERROR, element not encountered, secondary chain was not created correctly \n "
+                
+                IF(i_bef == 0) THEN; Msh%Head(key) = i_hsh
+                ELSE ;Msh%LstObj(i_bef,5) = i_hsh         ! changing the present
+                END IF
+
+                DO i=1,5
+                    Msh%LstObj(i_hsh,i) = Msh%LstObj(Msh%NbrObj,i);
+                    Msh%LstObj(Msh%NbrObj,i) = 0
+                END DO
+
+                Msh%edg(i_hsh,:)      = Msh%edg(Msh%NbrObj,:);  
+                Msh%edgNeigh(i_hsh,:) = Msh%edgNeigh(Msh%NbrObj,:)
+                Msh%NbrObj = Msh%NbrObj - 1
+                return 
+
+            ELSE ! we put an element to 0 and potentially put the element in a "good form"
+            
+            IF(Msh%LstObj(i_hsh,3) == iTri)  Msh%LstObj(i_hsh,3) = Msh%LstObj(i_hsh,4)
+            Msh%LstObj(i_hsh,4) = 0
+            ENDIF
+        END IF
+
+    END SUBROUTINE hash_suppr
+
     FUNCTION IsConvex(nCell, Msh)               ! Check if the cell nCell is convex
         IMPLICIT NONE
         TYPE(Cell), INTENT(IN) :: nCell
@@ -518,6 +578,28 @@ CONTAINS
 
     END SUBROUTINE Cell_Delete
 
+    FUNCTION Edg2Ver(Edg,Tri)
+        IMPLICIT NONE
+        INTEGER, DIMENSION(2),INTENT(IN) :: Edg 
+        TYPE(Cell), INTENT(IN) :: Tri
+        INTEGER :: Edg2Ver
+        INTEGER :: i
+
+        DO i=1,Tri%NbSom
+            Edg2Ver = Tri%Sommets(i)
+            IF(Edg2Ver .NE. Edg(1) .AND. Edg2Ver .NE. Edg(2)) return
+        END DO
+
+    END FUNCTION
+
+    FUNCTION Common_edge(Cell1,Cell2)
+        IMPLICIT NONE
+        TYPE(Cell),INTENT(IN) :: Cell1,Cell2
+        INTEGER :: Common_edge
+
+        Common_edge = Cell1%Cell2Edg(FINDLOC(Cell1%CNeigh(:), Cell2%index, DIM=1))
+
+    END FUNCTION Common_edge
 
     SUBROUTINE REALLOC_Mesh(Msh, Nb_Cell, Nb_Ver, Nb_Edg)
         IMPLICIT NONE

@@ -3,13 +3,14 @@ Program main
     IMPLICIT NONE
 
     TYPE(MESH) :: Msh,Msh_Vor, Msh_Ll
+    INTEGER :: i
 
     nan = IEEE_VALUE(nan, IEEE_QUIET_NAN)
     Msh%DIM = 2
     Msh%max_neigh_Cell=3
 
     print *, "Reading mesh file..."
-    CALL ReadMesh("Meshes/carre_test.mesh",Msh)
+    CALL ReadMesh("Meshes/nacaAdap.mesh",Msh)
     print *, "Mesh file read successfully."
  
 
@@ -17,10 +18,15 @@ Program main
 
     CALL Write_vtk("carre_comp.vtk",Msh_Vor)
 
-    CALL Lloyd(Msh_Vor, Msh_Ll,Msh)
+    DO i =1,5
+        CALL Lloyd(Msh_Vor, Msh_Ll,Msh)
+        CALL DEALLOCATE_Mesh(Msh_Vor)
+        CALL COPY_Mesh(Msh_Ll,Msh_Vor)
+        CALL Write_vtk("carre_out_"//Char(i)//".vtk",Msh_Ll)
+        IF(i .LT. 5)CALL DEALLOCATE_Mesh(Msh_Ll)
+    END DO
 
     print *, "Writing mesh file..."
-    CALL WriteMesh("carre_out.mesh",Msh_Ll)
     CALL Write_vtk("carre_out.vtk",Msh_Ll)
     print *, "Mesh file written successfully."
 

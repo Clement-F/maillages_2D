@@ -375,7 +375,7 @@ MODULE mod_mesh
         INTEGER :: iEdg, jEdg
         INTEGER :: iVer1, iVer2, jVer1, jVer2
         INTEGER :: i,j,k,j_hsh
-        INTEGER, DIMENSION(3,2), PARAMETER :: tri2edg = reshape([2,3 , 1,3 , 1,2], [3,2])
+        INTEGER, DIMENSION(3,2), PARAMETER :: tri2edg = reshape([2,3,1, 3,1,2], [3,2])
 
         Msh%SizHead = 2*Msh%NB_Ver
         Msh%Nb_Edg = Msh%Nb_Ver + Msh%Nb_Cell -1 +1
@@ -523,6 +523,7 @@ MODULE mod_mesh
         print *,"using msh_neighbors function"
 
         Msh%SizHead = 2*Msh%NB_Ver
+        Msh%Nb_Edg = Msh%Nb_Ver + Msh%Nb_Cell -1 +1  +500
         Msh%NbrObj = 0;
 
         print *, "Check allocation"
@@ -580,7 +581,7 @@ MODULE mod_mesh
         Msh%EIsOnBdr = Msh%LstObj(:,4) == 0
         Msh%Nb_EBdr = COUNT(Msh%EIsOnBdr)
         
-        print* ,Msh%max_neigh_Ver, Msh%Nb_EBdr ,"bleb"
+        print* ,Msh%max_neigh_Ver, Msh%Nb_EBdr
         
         IF(ALLOCATED(Msh%VNeigh))   DEALLOCATE(Msh%VNeigh)
         IF(ALLOCATED(Msh%Bdr))      DEALLOCATE(Msh%Bdr)
@@ -606,7 +607,7 @@ MODULE mod_mesh
 
             iVer1 = Msh%Edg(iEdg,1)
             iVer2 = Msh%Edg(iEdg,2)
-                print *, Msh%EdgNeigh(iEdg,1),':',iVer1,iVer2
+                ! print *, Msh%EdgNeigh(iEdg,1),':',iVer1,iVer2
             IF(iVer1 == 0 .OR. iVer2 == 0) EXIT
             Msh%NbNeigh(iVer1) = Msh%NbNeigh(iVer1) + 1
             Msh%NbNeigh(iVer2) = Msh%NbNeigh(iVer2) + 1
@@ -642,6 +643,8 @@ MODULE mod_mesh
                 Msh%NbNeigh(iVer1) = Msh%NbNeigh(iVer1) - 1
             END IF
         END DO
+
+
 
         print *, "Neighbors calculated successfully."
 
@@ -959,6 +962,38 @@ MODULE mod_mesh
 
     END SUBROUTINE Correct_Mesh
 
+    SUBROUTINE Normal_Correction_OnBdr(Msh)
+        IMPLICIT NONE
+        TYPE(Mesh), INTENT(INOUT) :: Msh
 
+        TYPE(Cell) :: Cell_
+        REAL(Prec), DIMENSION(2) :: vect_dir, norm, pt_test
+        REAL(prec), DIMENSION(3) :: coord
+        INTEGER, DIMENSION(2) :: Edg
+        INTEGER :: i, iCell,i_edg, Ver
+
+        DO i=1,Msh%Nb_EBdr
+            Edg = Msh%Bdr(i,:); 
+            ! print *,i,":",Edg
+            i_edg = Hash_find(Edg(1),Edg(2),Msh)
+
+            Vect_dir = Msh%Coord(Edg(2),:) - Msh%Coord(Edg(1),:)
+            norm(1) = vect_dir(2); norm(2) = -vect_dir(1)
+
+            iCell = Msh%EdgNeigh(i_edg,1); ! IF(Msh%EdgNeigh(i_edg,2) .NE. 0) print *,"error"
+            Cell_ = Msh%Cells(iCell)
+            
+            Ver = Edg2Ver(Edg,Cell_); Ver = FINDLOC(Cell_%Sommets(:),Ver,DIM=1)
+
+            pt_test = (Msh%Coord(Edg(1),:) + Msh%Coord(Edg(2),:))*0.5_prec + norm
+            coord = Coord_Bary_FromTri(Cell_,Msh,pt_test)
+
+            IF(coord(Ver) .LT. 1) THEN; 
+                Msh%Bdr(i,1) = Edg(2); 
+                Msh%Bdr(i,2) = Edg(1); 
+            ENDIF
+
+        END DO
+    END SUBROUTINE
     
 END MODULE mod_mesh
