@@ -22,6 +22,7 @@ Program main
     ! CALL Out_Cell(Msh%Cells(11)); CALL Out_Cell(Msh%Cells(13))
 
     CALL Force_Edge(Msh,(/7,5/))
+    CALL Force_Edge(Msh,(/4,5/))
 
     print *, "Writing mesh file..."
     CALL Write_vtk("carre_out.vtk",Msh)

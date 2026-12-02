@@ -601,6 +601,7 @@ CONTAINS
     TYPE(Cell) :: nCell1, nCell2, Cell1,Cell2
     REAL(prec), DIMENSION(2) :: E1Coord, E2Coord, Coord_1,Coord_2, itj,jtk, signe
     INTEGER :: Ver_1,Ver_2, loc1_edg1, loc2_edg1, i_edg
+    INTEGER, ALLOCATABLE,DIMENSION(:,:) :: temp
     INTEGER :: i,n
     
     Cell1 = Msh%Cells(iCell1);    Cell2 = Msh%Cells(iCell2)
@@ -700,15 +701,44 @@ CONTAINS
       IF(Msh%LstObj(i_edg,4) == nCell2%index) nCell2%CNeigh(i) = Msh%LstObj(i_edg,3)
     END DO
 
+
     ! Update Ver2Cell
-    loc1_edg1 = FINDLOC(Msh%Ver2Cell(Edg(1),:), nCell2%index, DIM=1); Msh%Ver2Cell(Edg(1),loc1_edg1) = Msh%Ver2Cell(Edg(1),Msh%NbNeigh(Edg(1)))
-    loc2_edg1 = FINDLOC(Msh%Ver2Cell(Edg(2),:), nCell1%index, DIM=1); Msh%Ver2Cell(Edg(2),loc1_edg1) = Msh%Ver2Cell(Edg(2),Msh%NbNeigh(Edg(2)))
+    ! Edg deletion
+    print *,Msh%Ver2Cell(Edg(1),1:Msh%NbNeigh(Edg(1)))
+    print *,Msh%Ver2Cell(Edg(2),1:Msh%NbNeigh(Edg(2)))
+
+    loc1_edg1 = FINDLOC(Msh%Ver2Cell(Edg(1),:), nCell2%index, DIM=1); 
+    Msh%Ver2Cell(Edg(1),loc1_edg1) = Msh%Ver2Cell(Edg(1),Msh%NbNeigh(Edg(1)))
+
+    loc2_edg1 = FINDLOC(Msh%Ver2Cell(Edg(2),:), nCell1%index, DIM=1); 
+    Msh%Ver2Cell(Edg(2),loc2_edg1) = Msh%Ver2Cell(Edg(2),Msh%NbNeigh(Edg(2)))
+
     Msh%Ver2Cell(Edg(1),Msh%NbNeigh(Edg(1))) = 0;     Msh%Ver2Cell(Edg(2),Msh%NbNeigh(Edg(2))) = 0
 
     Msh%NbNeigh(Edg(1)) = Msh%NbNeigh(Edg(1)) - 1
     Msh%NbNeigh(Edg(2)) = Msh%NbNeigh(Edg(2)) - 1
-    Msh%NbNeigh(Ver_1 ) = Msh%NbNeigh(Ver_1 ) - 1
-    Msh%NbNeigh(Ver_2 ) = Msh%NbNeigh(Ver_2 ) - 1
+
+    ! Edg incoming
+
+    IF(max(Msh%NbNeigh(Ver_1)+1,Msh%NbNeigh(Ver_1)+1) .GT. Msh%max_neigh_Ver) THEN 
+      Msh%max_neigh_Ver = max(Msh%NbNeigh(Ver_1)+1,Msh%NbNeigh(Ver_1)+1)
+      ALLOCATE(temp(Msh%Nb_Ver,Msh%max_neigh_Ver))
+      DO i=1,Msh%Nb_Ver;        temp(i,1:Msh%NbNeigh(i)) = Msh%Ver2Cell(i,1:Msh%NbNeigh(i));      END DO
+      DEALLOCATE(Msh%Ver2Cell); ALLOCATE(Msh%Ver2Cell(Msh%Nb_Ver,Msh%max_neigh_Ver)); Msh%Ver2Cell(:,:) = 0
+      DO i=1,Msh%Nb_Ver;        Msh%Ver2Cell(i,1:Msh%NbNeigh(i)) = temp(i,1:Msh%NbNeigh(i));      END DO
+
+    END IF
+
+    ! Msh%NbNeigh(Ver_1 ) = Msh%NbNeigh(Ver_1 ) 
+    ! Msh%NbNeigh(Ver_2 ) = Msh%NbNeigh(Ver_2 )
+
+    IF(FINDLOC(Msh%Ver2Cell(Ver_1,:), nCell1%index, DIM=1) == 0) THEN;  Msh%Ver2Cell(Ver_1,Msh%NbNeigh(Ver_1)) = nCell1%index
+    ELSE;                                                               Msh%Ver2Cell(Ver_1,Msh%NbNeigh(Ver_1)) = nCell2%index
+    END IF
+
+    IF(FINDLOC(Msh%Ver2Cell(Ver_2,:), nCell1%index, DIM=1) == 0) THEN;  Msh%Ver2Cell(Ver_2,Msh%NbNeigh(Ver_2)) = nCell1%index
+    ELSE;                                                               Msh%Ver2Cell(Ver_2,Msh%NbNeigh(Ver_2)) = nCell2%index
+    END IF
 
     Msh%Cells(iCell1) = nCell1;     Msh%Cells(iCell2) = nCell2
 
@@ -737,7 +767,7 @@ CONTAINS
     sizeof_pile = 0
 
     DO i=1,Msh%NbNeigh(Ver1)
-      print *,Ver1,i
+      ! print *,Ver1,i
       Cell_ = Msh%Cells(Msh%Ver2Cell(Ver1,i))
 
       ver_ = Findloc(Cell_%Sommets(:),ver1,dim=1)
@@ -821,7 +851,6 @@ CONTAINS
     END DO
 
   END SUBROUTINE Pipe_Creation
-
 
   SUBROUTINE Force_Edge(Msh,Edg)
     IMPLICIT NONE
@@ -954,7 +983,7 @@ CONTAINS
     !
     !-------------------------------------------
     IMPLICIT NONE
-    TYPE(Mesh), INTENT(INOUT) :: Msh
+    TYPE(Mesh), INTENT(IN) :: Msh
     TYPE(Mesh) :: Msh_D
     TYPE(Cell) :: Cell_, Cello
     REAL(prec) :: epsi
@@ -995,8 +1024,8 @@ CONTAINS
     Msh_D%Coord(3,:) = (/Msh_D%x_fin +epsi, Msh_D%y_deb -epsi /)
     Msh_D%Coord(4,:) = (/Msh_D%x_fin +epsi, Msh_D%y_fin +epsi /)
 
-    print *, Msh%x_deb, Msh%y_deb
-    print *, Msh%x_fin, Msh%y_fin
+    print *, Msh_d%x_deb, Msh_d%y_deb
+    print *, Msh_d%x_fin, Msh_d%y_fin
     
 
     ALLOCATE(Cell_%Sommets(3), Cell_%CNeigh(3), Cell_%Cell2Edg(3))
@@ -1251,36 +1280,10 @@ CONTAINS
 
     print *,"calcul centroid"
 
-    DO n=1,Msh_%Nb_Cell
-      nCell = Msh_%Cells(n)
-
-      IF(.NOT. nCell%CIsOnBdr) THEN
-        nCell%Centroid = 0._prec
-        nCell%Surface = 0._prec
-        DO i=1,nCell%NbSom
-          A = Msh_%Coord(nCell%Sommets(mod(i,   nCell%NbSom)+1),:)
-          B = Msh_%Coord(nCell%Sommets(mod(i+1, nCell%NbSom)+1),:)
-
-          surf_tri = det(A,B)/2._prec
-
-          nCell%Surface     = nCell%Surface  + Surf_tri
-
-          nCell%Centroid(1) = nCell%Centroid(1) + (A(1)+B(1))*surf_tri
-          nCell%Centroid(2) = nCell%Centroid(2) + (A(2)+B(2))*surf_tri
-        END DO
-        nCell%Centroid(:) = nCell%Centroid(:)/(3*nCell%Surface + eps0)
-      ELSE 
-        nCell%Centroid = nCell%Center
-      END IF
-
-      ! print *,nCell%Centroid
-
-      Msh_%Cells(n) = nCell
-    END DO
+    CALL Calc_Centroid(Msh_)
     print *,"Centroid calculated"
-
     ! Def new Msh on centroid
-    CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Ver, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = 0,Nb_VBdr=0,max_neigh_Ver=0)
+    CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = 0,Nb_VBdr=0,max_neigh_Ver=0)
 
     Do n =1,Msh_%Nb_Cell
       Msh_temp%Coord(n,:) = Msh_%Cells(n)%Centroid(:)
@@ -1288,8 +1291,7 @@ CONTAINS
 
     Msh_temp%Nb_Ver = Msh_%Nb_Cell
     Msh_temp%Nb_EBdr= Msh_P%Nb_EBdr
-
-    Msh_temp%Bdr = Msh_P%Bdr
+    Msh_temp%Bdr =    Msh_P%Bdr
 
     ! print *,Msh_temp%Nb_Ver
 

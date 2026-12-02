@@ -73,7 +73,7 @@ CONTAINS
         t = (k1*d - k2*b)/det;       
         u = (k2*a - k1*c)/det
 
-        IF(( eps0 < t .AND. t < 1) .AND. (eps0 < u .AND. u < 1) ) CheckIntersect = .TRUE.
+        IF(( 0 .GT. t .AND. t .LT. 1) .AND. (0 .GT. u .AND. u .LT. 1) ) CheckIntersect = .TRUE.
 
     END Function CheckIntersect
 
@@ -217,21 +217,36 @@ CONTAINS
         TYPE(MESH), INTENT(INOUT) :: Msh 
         TYPE(CELL) :: nCell
         INTEGER :: n,i 
-        REAL(prec), DIMENSION(2) :: centroid, Ver1,Ver2, normal
+        REAL(prec), DIMENSION(2) :: A,B
+        REAL(prec) :: surf_tri
 
         DO n=1,Msh%Nb_Cell
-            nCell = Msh%Cells(n)
+        nCell = Msh%Cells(n)
 
-            DO i =1,nCell%NbSom
-                Ver1 = Msh%Coord(nCell%Sommets(mod(i   ,nCell%NbSom)+1),:)
-                Ver2 = Msh%Coord(nCell%Sommets(mod(i +1,nCell%NbSom)+1),:)
-                normal(1) = Ver2(2) - Ver1(2); normal(2) = Ver1(1) - Ver2(1)
+        IF(.NOT. nCell%CIsOnBdr) THEN
+            nCell%Centroid = 0._prec
+            nCell%Surface = 0._prec
+            DO i=1,nCell%NbSom
+            A = Msh%Coord(nCell%Sommets(mod(i,   nCell%NbSom)+1),:)
+            B = Msh%Coord(nCell%Sommets(mod(i+1, nCell%NbSom)+1),:)
 
-                centroid = centroid + 0.5_prec*(DOT_Product(Ver1**2,normal) +  DOT_Product(Ver2**2,normal) + 4*DOT_Product( 0.5_prec*(Ver1+Ver2),normal))
+            surf_tri = det(A,B)/2._prec
+
+            nCell%Surface     = nCell%Surface  + Surf_tri
+
+            nCell%Centroid(1) = nCell%Centroid(1) + (A(1)+B(1))*surf_tri
+            nCell%Centroid(2) = nCell%Centroid(2) + (A(2)+B(2))*surf_tri
             END DO
-            nCell%centroid = centroid/nCell%Surface
-            Msh%Cells(n) = nCell
+            nCell%Centroid(:) = nCell%Centroid(:)/(3*nCell%Surface + eps0)
+        ELSE 
+            nCell%Centroid = nCell%Center
+        END IF
+
+        ! print *,nCell%Centroid
+
+        Msh%Cells(n) = nCell
         END DO
+
 
     END SUBROUTINE Calc_Centroid
 
@@ -738,6 +753,12 @@ CONTAINS
         ! Msh_Cpy%Head = Msh%Head;                    Msh_Cpy%LstObj = Msh%LstObj
 
     END SUBROUTINE Copy_Mesh
+
+    SUBROUTINE REALLOC_Cells(Msh, Nb_Cell)
+        IMPLICIT NONE
+        TYPE(Mesh) :: Msh
+        INTEGER :: Nb_Cell
+    END SUBROUTINE REALLOC_Cells
 
     SUBROUTINE Out_Cell(inCell)
         IMPLICIT NONE

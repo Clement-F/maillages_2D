@@ -853,7 +853,7 @@ MODULE mod_mesh
 
         IF(nCell%NbSom == 0) THEN
             print *, "Error: Cell", nCell%index, "has no vertices."
-            STOP " ERROR Gift_Wrapping"
+            return
         END IF
 
         IF(nCell%NbSom == 1) THEN
