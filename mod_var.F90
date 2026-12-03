@@ -67,7 +67,8 @@ module mod_Var
   END TYPE MESH
 
   REAL(prec), parameter :: eps0=0.1_prec**(2*prec-3)
-  real(prec) :: nan
+  REAL(prec) :: nan 
+  LOGICAL :: Verbose
 
   TYPE(Cell) :: Void_cell
   

@@ -8,9 +8,10 @@ Program main
     nan = IEEE_VALUE(nan, IEEE_QUIET_NAN)
     Msh%DIM = 2
     Msh%max_neigh_Cell=3
+    Verbose = .TRUE.
 
     print *, "Reading mesh file..."
-    CALL ReadMesh("Meshes/refined_square_3.mesh",Msh)
+    CALL ReadMesh("Meshes/refined.mesh",Msh)
     print *, "Mesh file read successfully."
  
 
@@ -19,7 +20,8 @@ Program main
     CALL Write_vtk("carre_comp.vtk",Msh_Vor)
 
     DO i =1,100
-        CALL Lloyd(Msh_Vor, Msh_Ll,Msh)
+        print *, "Lloyd iteration ", i
+        CALL Lloyd(Msh_Vor, Msh_Ll,Msh, Verb=Verbose)
         CALL DEALLOCATE_Mesh(Msh_Vor)
         CALL COPY_Mesh(Msh_Ll,Msh_Vor)
         IF(mod(i,10)==0)CALL Write_vtk("carre_out_"//Char(i)//".vtk",Msh_Ll)

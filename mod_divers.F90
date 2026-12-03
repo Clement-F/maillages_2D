@@ -43,12 +43,12 @@ CONTAINS
         normalized = vect/norm2(vect)
     END FUNCTION
 
-    FUNCTION norm2(vect)    ! donne la norme d'un vecteur de taille 2
-        IMPLICIT NONE
-        REAL(prec), DIMENSION(2), INTENT(IN) :: vect
-        REAL(prec) :: norm2
-        norm2 = sqrt(vect(1)**2+vect(2)**2)
-    END FUNCTION
+    ! FUNCTION norm2(vect)    ! donne la norme d'un vecteur de taille 2
+        !     IMPLICIT NONE
+        !     REAL(prec), DIMENSION(2), INTENT(IN) :: vect
+        !     REAL(prec) :: norm2
+        !     norm2 = sqrt(vect(1)**2+vect(2)**2)
+    ! END FUNCTION
 
     Function CheckIntersect(P1,P2, Q1,Q2)       ! Check if the segment (P1,P2) intersects with the segment (Q1,Q2)
         IMPLICIT NONE
@@ -213,12 +213,13 @@ CONTAINS
 
     END SUBROUTINE Calc_Surface
 
-    SUBROUTINE Calc_Centroid(Msh)
+    SUBROUTINE Calc_Centroid(Msh,verb)
         TYPE(MESH), INTENT(INOUT) :: Msh 
         TYPE(CELL) :: nCell
         INTEGER :: n,i 
         REAL(prec), DIMENSION(2) :: A,B
         REAL(prec) :: surf_tri
+        LOGICAL, INTENT(IN), OPTIONAL :: verb
 
         DO n=1,Msh%Nb_Cell
         nCell = Msh%Cells(n)
@@ -242,8 +243,12 @@ CONTAINS
             nCell%Centroid = nCell%Center
         END IF
 
-        ! print *,nCell%Centroid
 
+        if (present(Verb)) then; if(Verb) then;
+            print *,nCell%Centroid
+        end if;   end if
+
+            
         Msh%Cells(n) = nCell
         END DO
 
@@ -263,19 +268,24 @@ CONTAINS
 
     END FUNCTION Circumcenter
 
-    SUBROUTINE Permute_Vertex_onCell(iVer,jVer, nCell)  ! Permute vertex i and j in Sommets(nCell,:)
+    SUBROUTINE Permute_Vertex_onCell(iVer,jVer, nCell, verb)  ! Permute vertex i and j in Sommets(nCell,:)
         IMPLICIT NONE
         TYPE(Cell) :: nCell
         INTEGER,INTENT(IN) :: iVer,jVer
         INTEGER :: loc_i,loc_j
+        LOGICAL, INTENT(IN), OPTIONAL :: verb
 
-        ! print *,"permute ",iVer,jVer,'in cell',nCell
 
         loc_i = FINDLOC(nCell%Sommets(:),iVer,DIM=1)
         loc_j = FINDLOC(nCell%Sommets(:),jVer,DIM=1)
         nCell%Sommets(loc_i) = jVer
         nCell%Sommets(loc_j) = iVer
-        ! print *,Msh%Sommets(nCell,:)
+
+
+        if (present(Verb)) then; if(Verb) then;
+            print *,"permute ",iVer,jVer,'in cell',nCell%index
+            print *,nCell%Sommets(:)
+        end if;   end if
 
     END SUBROUTINE
 
@@ -302,18 +312,21 @@ CONTAINS
 
     END SUBROUTINE Insert_Vertex_onCell
 
-    FUNCTION hash_find(iVer1, iVer2, Msh) RESULT(j_hsh)     ! Give the index of the edge (iVer1,iVer2) in the hash table, or 0 if not found
+    FUNCTION hash_find(iVer1, iVer2, Msh,verb) RESULT(j_hsh)     ! Give the index of the edge (iVer1,iVer2) in the hash table, or 0 if not found
         IMPLICIT NONE
         INTEGER, INTENT(IN) :: iVer1, iVer2
         TYPE(MESH), INTENT(IN) :: Msh
         INTEGER :: j_hsh, key
+        LOGICAL, INTENT(IN), OPTIONAL :: verb
 
         key = iVer1 + iVer2
-        ! print *,key
         j_hsh = Msh%Head(key)
 
         DO WHILE (j_hsh /= 0)
-            ! print *,"looping through hash list, j_hsh:", j_hsh
+            if (present(Verb)) then; if(Verb) then;
+                print *,"looping through hash list, j_hsh:", j_hsh
+            end if;   end if
+            
             IF ((Msh%LstObj(j_hsh,1) == iVer1 .AND. Msh%LstObj(j_hsh,2) == iVer2) .OR. &
                 (Msh%LstObj(j_hsh,1) == iVer2 .AND. Msh%LstObj(j_hsh,2) == iVer1)) THEN
                 RETURN
@@ -481,13 +494,14 @@ CONTAINS
 
     END FUNCTION IsConvex
 
-    SUBROUTINE Fuse_cells(iCell,jCell,Msh)
+    SUBROUTINE Fuse_cells(iCell,jCell,Msh,verb)
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
         TYPE(CELL), INTENT(INOUT) :: iCell,jCell
         INTEGER :: index_edg, Common_Edg, size_list
         INTEGER :: Ver_1, Ver_2, Ver_temp, index_temp, size_fused_cell
         INTEGER, DIMENSION(iCell%NbSom + jCell%NbSom -2) :: Sommets_temp
+        LOGICAL, INTENT(IN), OPTIONAL :: verb
 
         IF(iCell%index == jCell%index) STOP "FUSE CELLS ERROR : SAME CELLS"
         
@@ -498,8 +512,12 @@ CONTAINS
 
         Ver_1 = Msh%LstObj(Common_Edg,1); Ver_2 = Msh%LstObj(Common_Edg,2)
 
-        write(*,fmt='("Fusing cells", i3," with ",i3)') iCell%index, jCell%index
         ! CRef (?)
+
+
+        if (present(Verb)) then; if(Verb) then;
+            write(*,fmt='("Fusing cells", i3," with ",i3)') iCell%index, jCell%index
+        end if;   end if
 
         ! Sommets
         ! ALLOCATE ???
@@ -534,7 +552,10 @@ CONTAINS
         DO WHILE(( Ver_temp .NE. Ver_1 .AND. Ver_temp .NE. Ver_2) .AND. (size_list .LT.  size_fused_cell))
             index_temp = mod(index_temp, iCell%NbSom)+1
             Ver_temp = iCell%Sommets( index_temp)
-            print *,"ver temp", Ver_temp
+
+            if (present(Verb)) then; if(Verb) then;
+                print *,"ver temp", Ver_temp
+            end if;   end if
 
             IF( Ver_temp == Ver_1 .OR. Ver_temp == Ver_2) EXIT
             size_list = size_list + 1
@@ -545,7 +566,9 @@ CONTAINS
         DEALLOCATE(iCell%Sommets)
         ALLOCATE(iCell%Sommets(size_list))
         
-        ! print *, size_list,',',sommets_temp
+        if (present(Verb)) then; if(Verb) then;
+            print *, size_list,',',sommets_temp
+        end if;   end if
         iCell%Sommets(:) = Sommets_Temp(1:size_list)
 
 
@@ -616,7 +639,7 @@ CONTAINS
 
     END FUNCTION Common_edge
 
-    SUBROUTINE REALLOC_Mesh(Msh, Nb_Cell, Nb_Ver, Nb_Edg)
+    SUBROUTINE REALLOC_Mesh(Msh, Nb_Cell, Nb_Ver, Nb_Edg,Verb)
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
         INTEGER, INTENT(IN) :: Nb_Cell, Nb_Ver, Nb_Edg
@@ -624,9 +647,12 @@ CONTAINS
         TYPE(Cell) :: nCell
         INTEGER :: mCell, mVer, mEdg, mVNeigh
         INTEGER :: n
+        LOGICAL, INTENT(IN), OPTIONAL :: verb
 
-        ! print *,"before after       :",Msh%Nb_Cell,"Cells, ",Msh%Nb_Ver,"Vertex",Msh%Nb_Edg,"Edges"
-        ! Print *,"Realloc mesh under :", Nb_Cell,"Cells, ",Nb_Ver,"Vertex", Nb_Edg,"Edges"
+        if (present(Verb)) then; if(Verb) then;
+            print *,"before after       :",Msh%Nb_Cell,"Cells, ",Msh%Nb_Ver,"Vertex",Msh%Nb_Edg,"Edges"
+            Print *,"Realloc mesh under :", Nb_Cell,"Cells, ",Nb_Ver,"Vertex", Nb_Edg,"Edges"
+        END IF; ENDIF
 
         CALL Copy_Mesh(Msh,Msh_Cpy)
 
@@ -700,11 +726,12 @@ CONTAINS
 
     END SUBROUTINE DEALLOCATE_Mesh
 
-    SUBROUTINE Copy_Mesh(Msh,Msh_Cpy)
+    SUBROUTINE Copy_Mesh(Msh,Msh_Cpy,Verb)
         TYPE(Mesh), INTENT(IN) :: Msh
         TYPE(Mesh), INTENT(INOUT):: Msh_Cpy
         TYPE(Cell) :: nCell
         INTEGER :: n
+        LOGICAL, INTENT(IN), OPTIONAL :: verb
 
         IF(ALLOCATED(Msh_Cpy%Cells)) CALL DEALLOCATE_Mesh(Msh_Cpy)
         IF(ALLOCATED(Msh_Cpy%Coord)) CALL DEALLOCATE_Mesh(Msh_Cpy)
@@ -742,7 +769,10 @@ CONTAINS
         ALLOCATE(Msh_Cpy%Edg(Msh_Cpy%Nb_Edg,2),     Msh_Cpy%EdgNeigh(Msh_Cpy%Nb_Edg,2))
         Msh_Cpy%Edg = Msh%Edg;                      Msh_Cpy%EdgNeigh = Msh%EdgNeigh
 
-        ! print *, Msh_Cpy%Nb_Edg
+
+        if (present(Verb)) then; if(Verb) then;
+            print *, Msh_Cpy%Nb_Edg
+        end if;   end if  
 
         IF(Allocated(Msh%Bdr)) THEN
         ALLOCATE(Msh_Cpy%Bdr(Msh_Cpy%Nb_EBdr,2),       Msh_Cpy%VBdr(Msh_Cpy%Nb_VBdr),   Msh_Cpy%VIsOnBdr(Msh_Cpy%Nb_Ver),   Msh_Cpy%EIsOnBdr(Msh_Cpy%Nb_Edg)) 

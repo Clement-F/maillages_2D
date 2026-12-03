@@ -4,10 +4,10 @@ MODULE mod_mesh
     IMPLICIT NONE
     
 
-    Contains
+    Contains 
 
 
-    SUBROUTINE ReadMesh(namefile, Msh)
+    SUBROUTINE ReadMesh(namefile, Msh,Verb)
         ! ----------------------------------------------------------------!
         !  READ MESH FROM .MESH FILE
         !  Msh%max_neigh_Cell = 3 (triangles)
@@ -21,10 +21,14 @@ MODULE mod_mesh
         REAL(prec) :: Rtemp
         TYPE(Cell) :: nCell
         TYPE(MESH), INTENT(INOUT) :: Msh
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
+
         INTEGER :: io
         INTEGER :: i, dim, itemp
 
-        print *, "Reading mesh file:", TRIM(namefile)
+        if (present(Verb)) then; if(Verb) then;
+            print *, "Reading mesh file:", TRIM(namefile)
+        end if;   end if
 
         OPEN(unit=10, file=TRIM(namefile), status='old', action='read', iostat=io)
         IF (io /= 0) THEN
@@ -41,7 +45,11 @@ MODULE mod_mesh
         CALL JUMP(1,10)
 
         READ(10,*) Msh%Nb_Ver
-        print *, "Number of vertices:", Msh%Nb_Ver
+
+        if (present(Verb)) then; if(Verb) then;
+            print *, "Number of vertices:", Msh%Nb_Ver
+        end if;   end if
+
         ALLOCATE(Msh%Vref(Msh%Nb_Ver), Msh%Coord(Msh%Nb_Ver, 2), Msh%NbNeigh(Msh%Nb_Ver))
         IF(dim==2)READ(10,*) (Msh%Coord(i,1:2),         Msh%Vref(i),i=1,Msh%Nb_Ver)  
         IF(dim==3)READ(10,*) (Msh%Coord(i,1:2),Rtemp,   Msh%Vref(i),i=1,Msh%Nb_Ver)  
@@ -64,7 +72,10 @@ MODULE mod_mesh
 
         IF(TRIM(blank)=="Cells" .OR. TRIM(blank)=='Triangles') THEN 
             READ(10,*) Msh%Nb_Cell
-            print *, "Number of cells:", Msh%Nb_Cell
+
+            if (present(Verb)) then; if(Verb) then;
+                print *, "Number of cells:", Msh%Nb_Cell
+            end if;   end if
 
             ALLOCATE(Msh%Cells(Msh%Nb_Cell))
 
@@ -83,19 +94,20 @@ MODULE mod_mesh
             END DO
         END IF
 
-        print *, Msh%Cells(1)%Sommets(:)
+
+        if (present(Verb)) then; if(Verb) then;
+            print *, Msh%Cells(1)%Sommets(:)
+        end if;   end if
 
         ! CALCUL DES VOISINS
-        print *, "Calculating neighbors..."
-        CALL msh_neighbors_Tri(Msh)
+        CALL msh_neighbors_Tri(Msh,Verb)
 
         ! CALCUL DES CENTRES DES MAILLES
-        print *, "Calculating cell centers..."
         CALL Calc_center(Msh)
 
     END SUBROUTINE ReadMesh
 
-    SUBROUTINE Readvtk(namefile,Msh)
+    SUBROUTINE Readvtk(namefile,Msh,Verb)
         ! ----------------------------------------------------------------!
         !  READ MESH FROM .VTK FILE en format ASCII, POLYDATA
         !  Msh%max_neigh_Cell = 3 (triangles)
@@ -111,12 +123,20 @@ MODULE mod_mesh
         INTEGER, ALLOCATABLE, DIMENSION(:,:) :: POLY, Som_
         INTEGER, ALLOCATABLE, DIMENSION(:)   :: NbSom_
         LOGICAL, ALLOCATABLE, DIMENSION(:)   :: isbdr
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
         
 
-        print *, "Reading VTK file:", TRIM(namefile)
+
+        if (present(Verb)) then; if(Verb) then; 
+            print *, "Reading VTK file:", TRIM(namefile)
+        end if;   end if  
+
         OPEN(unit=10, file=TRIM(namefile), status='old', action='read', iostat=io)
         IF (io /= 0) THEN
-            print *, "Error opening file. IOSTAT =", io
+            
+            if (present(Verb)) then; if(Verb) then; 
+                print *, "Error opening file. IOSTAT =", io
+            end if;   end if  
             STOP
         END IF
         
@@ -129,7 +149,11 @@ MODULE mod_mesh
         CALL JUMP(4,10)  
         
         READ(10,*) blank, Msh%Nb_Ver, blank
-        print *,Msh%Nb_Ver
+
+        if (present(Verb)) then; if(Verb) then; 
+            print *,Msh%Nb_Ver
+        end if;   end if  
+
         ALLOCATE(Msh%Vref(Msh%Nb_Ver), Msh%Coord(Msh%Nb_Ver, 2), Msh%NbNeigh(Msh%Nb_Ver))
         DO i = 1, Msh%Nb_Ver
             READ(10,*) Msh%Coord(i,1:2)
@@ -137,7 +161,10 @@ MODULE mod_mesh
 
         ! CALL JUMP(1,10)
         READ(10,*) blank, nb_Ele, j_temp
-        print *, nb_Ele, j_temp
+
+        if (present(Verb)) then; if(Verb) then; 
+            print *, nb_Ele, j_temp
+        end if;   end if  
         ALLOCATE(POLY(nb_Ele, Msh%max_neigh_Cell), isbdr(nb_Ele))
         ALLOCATE(Som_(nb_Ele,Msh%max_neigh_Cell))
         ALLOCATE(NbSom_(nb_Ele))
@@ -171,11 +198,9 @@ MODULE mod_mesh
         END IF; END DO
 
         ! CALCUL DES VOISINS
-        print *, "Calculating neighbors..."
-        CALL msh_neighbors_Tri(Msh)
+        CALL msh_neighbors_Tri(Msh,Verb)
 
         ! CALCUL DES CENTRES DES MAILLES
-        print *, "Calculating cell centers..."
         CALL Calc_center(Msh)       
 
     END SUBROUTINE Readvtk
@@ -275,11 +300,12 @@ MODULE mod_mesh
 
     ! END SUBROUTINE ReadMsh
 
-    SUBROUTINE WriteMesh(namefile, Msh)
+    SUBROUTINE WriteMesh(namefile, Msh,Verb)
         IMPLICIT NONE
         CHARACTER(LEN=*), INTENT(IN) :: namefile
         TYPE(MESH), INTENT(INOUT) :: Msh
         TYPE(Cell) :: iCell
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
 
         INTEGER :: i
         CHARACTER(LEN=1) :: blank
@@ -308,11 +334,14 @@ MODULE mod_mesh
         WRITE(20,'(A)') blank
 
         Close(20)
-        
+
+        if (present(Verb)) then; if(Verb) then; 
+            print *, "Mesh written to file:", TRIM(namefile)
+        end if;   end if  
 
     END SUBROUTINE WriteMesh
 
-    SUBROUTINE Write_vtk(fichier,Msh)
+    SUBROUTINE Write_vtk(fichier,Msh,Verb)
         !******** Creation du fichier paraview qui represente la grille ************
         !** Sens des variables : 
         !       fichier = nom du fichier dans lequel mettre le maillage
@@ -330,6 +359,7 @@ MODULE mod_mesh
 
         TYPE(MESH), INTENT(INOUT) :: Msh
         TYPE(Cell) :: iCell
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
 
         INTEGER :: i, j
 
@@ -362,15 +392,19 @@ MODULE mod_mesh
         WRITE(21,*) iCell%NbSom,(iCell%Sommets(j)-1,j=1,iCell%NbSom)
         ENDDO
 
+        if (present(Verb)) then; if(Verb) then;  
+            print *, "VTK file written:", TRIM(fichier)
+        end if;   end if  
+
         CLOSE(21)
 
     END SUBROUTINE Write_vtk
 
-    SUBROUTINE msh_neighbors_Tri(Msh)
+    SUBROUTINE msh_neighbors_Tri(Msh,Verb)
 
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
-
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
         TYPE(Cell) :: iTri, jTri
         INTEGER :: iEdg, jEdg
         INTEGER :: iVer1, iVer2, jVer1, jVer2
@@ -381,7 +415,10 @@ MODULE mod_mesh
         Msh%Nb_Edg = Msh%Nb_Ver + Msh%Nb_Cell -1 +1
         Msh%NbrObj = 0;
 
-        print *, "Check allocation"
+
+        if (present(Verb)) then; if(Verb) then;  
+            print *, "Check allocation"
+        end if;   end if  
 
         IF(ALLOCATED(Msh%Edg))      DEALLOCATE(Msh%Edg)
         IF(ALLOCATED(Msh%EdgNeigh)) DEALLOCATE(Msh%EdgNeigh)
@@ -396,7 +433,11 @@ MODULE mod_mesh
 
         Msh%Head = 0;   Msh%EdgNeigh = 0; Msh%LstObj = 0;   Msh%NbNeigh = 0
 
-        print *, "Calculating neighbors"
+
+        if (present(Verb)) then; if(Verb) then;  
+            print *, "Calculating neighbors"
+        end if;   end if  
+
         DO i = 1, Msh%Nb_Cell;   
             iTri = Msh%Cells(i)
             ! print *,iTri%index
@@ -438,7 +479,10 @@ MODULE mod_mesh
         
         ! print *, Msh%Nb_Ver, Msh%NbNeigh(1:Msh%Nb_Ver)
         Msh%max_neigh_Ver = maxval(Msh%NbNeigh(1:Msh%Nb_Ver))
-        print *, "Maximum number of neighbors for a vertex:", Msh%max_neigh_Ver,' : ', maxloc(Msh%NbNeigh(:))
+        
+        if (present(Verb)) then; if(Verb) then;  
+            print *, "Maximum number of neighbors for a vertex:", Msh%max_neigh_Ver,' : ', maxloc(Msh%NbNeigh(:))
+        end if;   end if  
 
         ! print *,Msh%Bdr
         
@@ -491,8 +535,9 @@ MODULE mod_mesh
         Msh%Nb_Vbdr = COUNT(Msh%VIsOnBdr)
         Msh%Nb_CBdr = COUNT(Msh%Cells%CIsOnBdr)
 
-        print *,Msh%Nb_Edg, "edges and", Msh%Nb_EBdr, "boundary edges found."
-
+        if (present(Verb)) then; if(Verb) then;  
+            print *,Msh%Nb_Edg, "edges and", Msh%Nb_EBdr, "boundary edges found."
+        end if;   end if  
         IF(ALLOCATED(Msh%VBdr)) DEALLOCATE(Msh%VBdr)
         ALLOCATE(Msh%VBdr(Msh%Nb_Vbdr))
 
@@ -505,14 +550,16 @@ MODULE mod_mesh
             END IF
         END DO
 
-        print *, "Neighbors calculated successfully."
-
+        if (present(Verb)) then; if(Verb) then;  
+            print *, "Neighbors calculated successfully."
+        end if;   end if  
 
     END SUBROUTINE msh_neighbors_Tri
 
-    SUBROUTINE msh_neighbors(Msh)
+    SUBROUTINE msh_neighbors(Msh,Verb)
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
         TYPE(Cell) :: iCell,jCell
 
         ! FUNCTION
@@ -520,13 +567,22 @@ MODULE mod_mesh
         INTEGER :: iVer1, iVer2, jVer1, jVer2
         INTEGER :: i,j
 
-        print *,"using msh_neighbors function"
+
+
+        if (present(Verb)) then; if(Verb) then;  
+            print *,"using msh_neighbors function"
+        end if;   end if  
+
+        
 
         Msh%SizHead = 2*Msh%NB_Ver
         Msh%Nb_Edg = Msh%Nb_Ver + Msh%Nb_Cell -1 +1  +500
         Msh%NbrObj = 0;
 
-        print *, "Check allocation"
+
+        if (present(Verb)) then; if(Verb) then;  
+            print *, "Check allocation"
+        end if;   end if  
 
         IF(ALLOCATED(Msh%Edg))      DEALLOCATE(Msh%Edg)
         IF(ALLOCATED(Msh%EdgNeigh)) DEALLOCATE(Msh%EdgNeigh)
@@ -536,7 +592,10 @@ MODULE mod_mesh
         ALLOCATE(Msh%EIsOnBdr(Msh%Nb_Edg),       Msh%VIsOnBdr(Msh%Nb_Ver))
         Msh%Head = 0;   Msh%EdgNeigh = 0; Msh%LstObj = 0; Msh%EIsOnBdr = .FALSE.; Msh%NbNeigh = 0
 
-        print *, "Calculating neighbors"
+        if (present(Verb)) then; if(Verb) then;  
+            print *, "Calculating neighbors"
+        end if;   end if  
+
         DO i = 1, Msh%Nb_Cell
             iCell = Msh%Cells(i)
             ! print *, i, iCell%NbSom,'|', iCell%Sommets
@@ -581,7 +640,10 @@ MODULE mod_mesh
         Msh%EIsOnBdr = Msh%LstObj(:,4) == 0
         Msh%Nb_EBdr = COUNT(Msh%EIsOnBdr)
         
-        print* ,Msh%max_neigh_Ver, Msh%Nb_EBdr
+        if (present(Verb)) then; if(Verb) then;  
+            print* ,Msh%max_neigh_Ver, Msh%Nb_EBdr
+        end if;   end if  
+
         
         IF(ALLOCATED(Msh%VNeigh))   DEALLOCATE(Msh%VNeigh)
         IF(ALLOCATED(Msh%Bdr))      DEALLOCATE(Msh%Bdr)
@@ -629,8 +691,11 @@ MODULE mod_mesh
         Msh%Nb_CBdr = COUNT(Msh%Cells%CIsOnBdr)
         Msh%Nb_Vbdr = COUNT(Msh%VIsOnBdr)
 
-        print *,Msh%Nb_Edg, "edges and", Msh%Nb_EBdr, "boundary edges found."
-        print *,Msh%Nb_Cbdr,"cells on boundary"
+        if (present(Verb)) then; if(Verb) then;  
+            print *,Msh%Nb_Edg, "edges and", Msh%Nb_EBdr, "boundary edges found."
+            print *,Msh%Nb_Vbdr,"vertices on boundary"
+            print *,Msh%Nb_CBdr,"cells on boundary"
+        end if;   end if  
 
         IF(ALLOCATED(Msh%VBdr)) DEALLOCATE(Msh%VBdr)
         ALLOCATE(Msh%VBdr(Msh%Nb_Vbdr))
@@ -645,8 +710,9 @@ MODULE mod_mesh
         END DO
 
 
-
-        print *, "Neighbors calculated successfully."
+        if (present(Verb)) then; if(Verb) then;  
+            print *, "Neighbors calculated successfully."
+        end if;   end if  
 
 
     END SUBROUTINE msh_neighbors
@@ -680,10 +746,11 @@ MODULE mod_mesh
 
     END SUBROUTINE
 
-    SUBROUTINE Voronoi(Msh_P,Msh)
+    SUBROUTINE Voronoi(Msh_P,Msh,Verb)
         IMPLICIT NONE
         Type(MESH), INTENT(IN)  :: Msh_P
         TYPE(MESH), INTENT(OUT) :: Msh
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
 
         TYPE(Cell) :: iCell,jCell
 
@@ -834,8 +901,12 @@ MODULE mod_mesh
             msh%Cells(iCell%index) = iCell
         END DO
 
-        print *, "Calculating neighbors for the dual mesh"
-        CALL msh_neighbors(Msh)
+
+        if (present(Verb)) then; if(Verb) then;   
+            print *, "Calculating neighbors for the dual mesh"
+        end if;   end if  
+        
+        CALL msh_neighbors(Msh,Verb)
 
     END SUBROUTINE
 
@@ -962,9 +1033,10 @@ MODULE mod_mesh
 
     END SUBROUTINE Correct_Mesh
 
-    SUBROUTINE Normal_Correction_OnBdr(Msh)
+    SUBROUTINE Normal_Correction_OnBdr(Msh,Verb)
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
 
         TYPE(Cell) :: Cell_
         REAL(Prec), DIMENSION(2) :: vect_dir, norm, pt_test
@@ -980,7 +1052,12 @@ MODULE mod_mesh
             Vect_dir = Msh%Coord(Edg(2),:) - Msh%Coord(Edg(1),:)
             norm(1) = vect_dir(2); norm(2) = -vect_dir(1)
 
-            iCell = Msh%EdgNeigh(i_edg,1); ! IF(Msh%EdgNeigh(i_edg,2) .NE. 0) print *,"error"
+            iCell = Msh%EdgNeigh(i_edg,1); 
+            
+            if (present(Verb).AND. (Msh%EdgNeigh(i_edg,2) .NE. 0)) then; if(Verb) then;   
+                write(*,'(a,i3,a,2f8.4)') "ERROR Edge ",i," : ", Edg(1),Edg(2)," with normal ",norm
+            end if;   end if  
+
             Cell_ = Msh%Cells(iCell)
             
             Ver = Edg2Ver(Edg,Cell_); Ver = FINDLOC(Cell_%Sommets(:),Ver,DIM=1)
