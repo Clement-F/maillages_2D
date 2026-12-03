@@ -9,6 +9,19 @@ MODULE mod_divers
 
 CONTAINS
 
+    FUNCTION Bin(Logical)
+        IMPLICIT NONE
+        LOGICAL, INTENT(IN) :: Logical
+        INTEGER :: Bin
+
+        IF(Logical) THEN
+            Bin = 1
+        ELSE
+            Bin = 0
+        END IF
+
+    END FUNCTION Bin
+
     SUBROUTINE jump(kn,id)
         IMPLICIT NONE
 
@@ -72,8 +85,10 @@ CONTAINS
 
         t = (k1*d - k2*b)/det;       
         u = (k2*a - k1*c)/det
-
-        IF(( 0 .GT. t .AND. t .LT. 1) .AND. (0 .GT. u .AND. u .LT. 1) ) CheckIntersect = .TRUE.
+        print *, "det=",det," a=",a," b=",b," c=",c," d=",d
+        print *, "t=",t," u=",u
+        ! print *, -eps0 .LT. t ,t .LT. 1+eps0, -eps0 .LT. u , u .LT. 1+eps0
+        IF(( eps0 .LT. t .AND. t .LT. 1-eps0) .AND. (eps0 .LT. u .AND. u .LT. 1-eps0) ) CheckIntersect = .TRUE.
 
     END Function CheckIntersect
 
@@ -808,13 +823,16 @@ CONTAINS
         INTEGER, DIMENSION(1:Nb_Ver,1:Msh%max_neigh_Ver) :: Ver2Cell            ! Mailles auquel appartient chaque sommet 
         REAL(prec), DIMENSION(1:Nb_Ver,2) :: Coord           ! Coordonnées des sommets du maillage , de dimension (Nb_Ver0, 2)
 
-        Vref(1:Msh%Nb_Ver)      = Msh%Vref(1:Msh%Nb_Ver);           NbNeigh(1:Msh%Nb_Ver)   =Msh%NbNeigh(1:Msh%Nb_Ver)
-        VNeigh(1:Msh%Nb_Ver,:)  =Msh%VNeigh(1:Msh%Nb_Ver,:);        Ver2Cell(1:Msh%Nb_Ver,:) =Msh%Ver2Cell(1:Msh%Nb_Ver,:)
+        Vref(1:Msh%Nb_Ver)      = Msh%Vref(1:Msh%Nb_Ver);           NbNeigh(1:Msh%Nb_Ver)       =Msh%NbNeigh (1:Msh%Nb_Ver)
+        VNeigh(1:Msh%Nb_Ver,:)  =Msh%VNeigh(1:Msh%Nb_Ver,:);        Ver2Cell(1:Msh%Nb_Ver,:)    =Msh%Ver2Cell(1:Msh%Nb_Ver,:)
         Coord(1:Msh%Nb_Ver,:)   =Msh%Coord(1:Msh%Nb_Ver,:)
+
         DEALLOCATE(Msh%VRef,  Msh%NbNeigh, Msh%VNeigh, Msh%Ver2Cell, Msh%Coord)
-        ALLOCATE(Msh%VRef(Nb_Ver),  Msh%NbNeigh(Nb_Ver),  Msh%Coord(Nb_Ver,2), Msh%VNeigh(Nb_Ver,Msh%max_neigh_Ver), Msh%Ver2Cell(Nb_Ver,Msh%max_neigh_Ver))
-        Msh%VRef(1:Msh%Nb_Ver)      = Vref(1:Msh%Nb_Ver);           Msh%NbNeigh(1:Msh%Nb_Ver)   = NbNeigh(1:Msh%Nb_Ver)
-        Msh%VNeigh(1:Msh%Nb_Ver,:)  = VNeigh(1:Msh%Nb_Ver,:);       Msh%Ver2Cell(1:Msh%Nb_Ver,:) = Ver2Cell(1:Msh%Nb_Ver,:)
+        ALLOCATE(Msh%VRef(Nb_Ver),  Msh%NbNeigh(Nb_Ver),    Msh%Coord(Nb_Ver,2), &
+        &        Msh%VNeigh(Nb_Ver,Msh%max_neigh_Ver),      Msh%Ver2Cell(Nb_Ver,Msh%max_neigh_Ver))
+        Msh%VRef = 0; Msh%NbNeigh = 0; Msh%VNeigh = 0; Msh%Ver2Cell = 0; Msh%Coord = 0
+        Msh%VRef(1:Msh%Nb_Ver)      = Vref(1:Msh%Nb_Ver);           Msh%NbNeigh(1:Msh%Nb_Ver)   = NbNeigh (1:Msh%Nb_Ver)
+        Msh%VNeigh(1:Msh%Nb_Ver,:)  = VNeigh(1:Msh%Nb_Ver,:);       Msh%Ver2Cell(1:Msh%Nb_Ver,:)= Ver2Cell(1:Msh%Nb_Ver,:)
         Msh%Coord(1:Msh%Nb_Ver,:)   = Coord(1:Msh%Nb_Ver,:)
 
     END SUBROUTINE REALLOC_Ver
@@ -841,10 +859,12 @@ CONTAINS
 
         INTEGER, DIMENSION(1:Msh%Nb_Ver,1:Neigh_Ver) :: Ver2Cell            ! Mailles auquel appartient chaque sommet
         INTEGER :: i
+
+        print *, Msh%Nb_Ver,',',Neigh_ver
         Msh%max_neigh_Ver = max(Msh%max_neigh_Ver,Neigh_ver)
 
-        DO i=1,Msh%Nb_Ver;        Ver2Cell(i,1:Msh%NbNeigh(i)) = Msh%Ver2Cell(i,1:Msh%NbNeigh(i));      END DO
-        DEALLOCATE(Msh%Ver2Cell); ALLOCATE(Msh%Ver2Cell(Msh%Nb_Ver,Msh%max_neigh_Ver)); Msh%Ver2Cell(:,:) = 0
+        DO i=1,Msh%Nb_Ver;  print*,i, Msh%NbNeigh(i);      Ver2Cell(i,1:Msh%NbNeigh(i)) = Msh%Ver2Cell(i,1:Msh%NbNeigh(i));      END DO
+        DEALLOCATE(Msh%Ver2Cell); ALLOCATE(Msh%Ver2Cell(Msh%Nb_Ver, Msh%max_neigh_Ver)); Msh%Ver2Cell(:,:) = 0
         DO i=1,Msh%Nb_Ver;        Msh%Ver2Cell(i,1:Msh%NbNeigh(i)) = Ver2Cell(i,1:Msh%NbNeigh(i));      END DO
 
 

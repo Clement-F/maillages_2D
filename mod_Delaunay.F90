@@ -570,7 +570,7 @@ CONTAINS
 
   END SUBROUTINE Realloc_Point
 
-  SUBROUTINE add_Point(Msh, Point,Verb)
+  SUBROUTINE add_Point(Msh, Point, ALLOCATED,Verb)
     !---------------------------------------------
     ! Ajoute un point au maillage msh aux coordonnées données
     !
@@ -588,7 +588,8 @@ CONTAINS
     REAL(prec), DIMENSION(2) :: Point
     INTEGER, DIMENSION(Msh%Nb_Cell) :: cavity
     INTEGER, DIMENSION(:,:), ALLOCATABLE :: boundary
-    LOGICAL, OPTIONAL, INTENT(IN) :: Verb
+    LOGICAL, OPTIONAL, INTENT(IN) :: Verb, ALLOCATED
+    INTEGER :: NbCellMax, Nb_Ver, Nb_Edg
 
     sizeof_cavity=0; sizeof_boundary =0;
     CALL digging_a_hole(Msh,Point, cavity);
@@ -605,7 +606,25 @@ CONTAINS
       print *,"boundary:",boundary(1:sizeof_Boundary,3)
     end if;   end if
 
-    CALL Realloc_Point(Msh,Verb=.FALSE.)
+    IF(.NOT. PRESENT(ALLOCATED)) THEN
+      CALL Realloc_Point(Msh,Verb=.FALSE.)
+    ELSE 
+      IF(ALLOCATED) THEN
+      NbCellMax= Msh%Nb_Cell + sizeof_boundary
+      Nb_Ver  = Msh%Nb_Ver +1
+      Nb_Edg  = Msh%Nb_Edg + sizeof_boundary  +1
+      Msh%max_neigh_Ver = max(Msh%max_neigh_Ver, sizeof_boundary)
+
+      IF(NbCellMax .GT. Size(Msh%Cells))          CALL REALLOC_Cells(Msh, NbCellMax)
+      IF(Nb_Ver    .GT. Size(Msh%Coord))          CALL REALLOC_Ver(Msh,Nb_Ver)
+      IF(Nb_Edg    .GT. Size(Msh%Edg(:,1)))       CALL REALLOC_Edg(Msh,Nb_Edg)
+      IF(Sizeof_Boundary .GT. Msh%Max_Neigh_Ver)  CALL REALLOC_V2C(Msh,Sizeof_Boundary)
+
+      Msh%Nb_Ver  = Nb_Ver
+      Msh%Nb_Edg  = Nb_Edg
+      END IF
+    END IF
+
     CALL deleting_cavity(Msh,cavity)
     Msh%Coord(Msh%Nb_Ver,:) = Point
 
@@ -703,6 +722,7 @@ CONTAINS
     TYPE(Cell) :: nCell1, nCell2, Cell1,Cell2
     REAL(prec), DIMENSION(2) :: E1Coord, E2Coord, Coord_1,Coord_2, itj,jtk, signe
     INTEGER :: Ver_1,Ver_2, loc1_edg1, loc2_edg1, i_edg
+    INTEGER :: loc, iTri, jTri
     INTEGER, ALLOCATABLE,DIMENSION(:,:) :: temp
     INTEGER :: i,n
     
@@ -771,11 +791,21 @@ CONTAINS
       ! Update the past Neighbours
       IF(Msh%LstObj(i_edg,3) == nCell2%index .AND. i .NE. 2) THEN;  
         Msh%LstObj(i_edg,3) = nCell1%index; 
+        iTri = Msh%LstObj(i_edg,4)
+        IF(iTri .NE. 0) THEN
+          loc = FINDLOC(Msh%Cells(iTri)%Cneigh(:), nCell2%index, DIM=1)
+          Msh%Cells(iTri)%CNeigh(loc) = nCell1%index
+        END IF
         Msh%EdgNeigh(i_edg,1) = nCell1%index; 
       ENDIF
 
       IF(Msh%LstObj(i_edg,4) == nCell2%index .AND. i .NE. 2)  THEN
         Msh%LstObj(i_edg,4) = nCell1%index
+        iTri = Msh%LstObj(i_edg,3)
+        IF(iTri .NE. 0) THEN
+          loc = FINDLOC(Msh%Cells(iTri)%Cneigh(:), nCell2%index, DIM=1)
+          Msh%Cells(iTri)%CNeigh(loc) = nCell1%index
+        END IF        
         Msh%EdgNeigh(i_edg,2) = nCell1%index; 
       ENDIF
 
@@ -795,11 +825,21 @@ CONTAINS
       ! Update the past Neighbours
       IF(Msh%LstObj(i_edg,3) == nCell1%index .AND. i .NE. 2) THEN;  
         Msh%LstObj(i_edg,3) = nCell2%index; 
+        iTri = Msh%LstObj(i_edg,4)
+        IF(iTri .NE. 0) THEN
+          loc = FINDLOC(Msh%Cells(iTri)%Cneigh(:), nCell1%index, DIM=1)
+          Msh%Cells(iTri)%CNeigh(loc) = nCell2%index
+        END IF
         Msh%EdgNeigh(i_edg,1) = nCell2%index; 
       ENDIF
 
       IF(Msh%LstObj(i_edg,4) == nCell1%index .AND. i .NE. 2)  THEN
         Msh%LstObj(i_edg,4) = nCell2%index
+        iTri = Msh%LstObj(i_edg,3)
+        IF(iTri .NE. 0) THEN
+          loc = FINDLOC(Msh%Cells(iTri)%Cneigh(:), nCell1%index, DIM=1)
+          Msh%Cells(iTri)%CNeigh(loc) = nCell2%index
+        END IF
         Msh%EdgNeigh(i_edg,2) = nCell2%index; 
       ENDIF
 
@@ -829,7 +869,6 @@ CONTAINS
     Msh%NbNeigh(Edg(2)) = Msh%NbNeigh(Edg(2)) - 1
 
     ! Edg incoming
-
     IF(max(Msh%NbNeigh(Ver_1)+1,Msh%NbNeigh(Ver_1)+1) .GT. Msh%max_neigh_Ver) THEN 
       Msh%max_neigh_Ver = max(Msh%NbNeigh(Ver_1)+1,Msh%NbNeigh(Ver_1)+1)
       ALLOCATE(temp(Msh%Nb_Ver,Msh%max_neigh_Ver))
@@ -863,9 +902,15 @@ CONTAINS
 
     TYPE(Cell) :: Cell_
     REAL(prec), DIMENSION(2) :: vect_dir, vect1,vect2
+    REAL(prec), DIMENSION(2) :: p1,p2,q1,q2
     LOGICAL :: IsInCavity, IsInPile
     INTEGER :: Ver1,Ver2, A,B,C, ver_, jEdg
     INTEGER :: k,n,i, iCell, sizeof_pile, jCell
+
+
+    if (present(Verb)) then; if(Verb) then; 
+      print *,"Creating a pipe between", Edg(1), Edg(2)
+    end if;   end if
 
     sizeof_cavity=0; sizeof_boundary =0;
     Cavity = 0
@@ -879,16 +924,16 @@ CONTAINS
       if (present(Verb)) then; if(Verb) then; 
         print *,Ver1,i
       end if;   end if
+      
       Cell_ = Msh%Cells(Msh%Ver2Cell(Ver1,i))
 
       ver_ = Findloc(Cell_%Sommets(:),ver1,dim=1)
       A = Cell_%Sommets(mod(ver_    ,3)+1)
       B = Cell_%Sommets(mod(ver_ + 1,3)+1)
 
-      Vect1 = Msh%Coord(A,:) - Msh%Coord(Ver1,:)
-      Vect2 = Msh%Coord(B,:) - Msh%Coord(Ver1,:)
-
-      IF(det(Vect1,Vect_dir)*det(Vect2,Vect_dir) .LT. eps0) THEN 
+      p1 = Msh%Coord(A,:);      p2 = Msh%Coord(B,:)
+      q1 = Msh%Coord(Ver1,:);   q2 = Msh%Coord(Ver2,:)
+      IF( CheckIntersect(p1,p2, q1,q2) ) THEN 
         sizeof_pile   = sizeof_pile +1
         pile(sizeof_pile,1) = Msh%Ver2Cell(Ver1,i)
         pile(sizeof_pile,2) = Hash_find(A,B,Msh)
@@ -896,7 +941,7 @@ CONTAINS
         ! pile(sizeof_pile,1) = 
       END IF
 
-      IF(sizeof_pile == 2) EXIT
+      IF(sizeof_pile == 1) EXIT
     END DO
 
     ! IF(sizeof_pile == 2) THEN
@@ -950,8 +995,20 @@ CONTAINS
         end if;   end if
 
         IF(.NOT. IsInCavity .AND. (.NOT. IsInPile .AND. jCell .NE. 0 ))THEN
+          if (present(Verb)) then; if(Verb) then; 
+            print *,"new candidate ",Ver1,Ver2
+          end if;   end if
           ! If it intersects with the edge
-          IF( CheckIntersect(Msh%Coord(Edg(1),:),Msh%Coord(Edg(2),:),   Msh%Coord(Ver1,:),Msh%Coord(Ver2,:)) ) THEN 
+          p1 = Msh%Coord(Edg(1),:); p2 = Msh%Coord(Edg(2),:)
+          q1 = Msh%Coord(Ver1,:);   q2 = Msh%Coord(Ver2,:)
+          print *,p1,p2
+          print *,q1,q2
+          IF( CheckIntersect(p1,p2,q1,q2) ) THEN 
+            
+            if (present(Verb)) then; if(Verb) then; 
+              print *,Ver1,Ver2, ": intersects "
+            end if;   end if
+
             Sizeof_pile = Sizeof_pile +1
             pile(Sizeof_pile,1) = jCell
             pile(Sizeof_pile,2) = Hash_find(Ver1,Ver2,Msh)
@@ -993,7 +1050,7 @@ CONTAINS
     REdg2 = Msh%Coord(Edg(2),:)
 
     !Creation du Pipe
-    Call Pipe_creation(Msh,Edg,cavity,Verb=.FALSE.)
+    Call Pipe_creation(Msh,Edg,cavity,Verb=.True.)
 
     ALLOCATE(Pipe_edges(sizeof_cavity,2))
     Pipe_edges = Msh%Edg(cavity(1:sizeof_cavity),:)
@@ -1026,7 +1083,7 @@ CONTAINS
       Tri1 = Msh%EdgNeigh(iEdg,1);      Tri2 = Msh%EdgNeigh(iEdg,2)
       CALL Edge_swap(Msh,Tri1,Tri2, Edg_,check)
 
-      CALL Write_vtk("carre_tmp.vtk",Msh)
+      ! CALL Write_vtk("carre_tmp.vtk",Msh)
 
       iEdg = Common_edge(Msh%Cells(Tri1),Msh%Cells(Tri2))
       Edg_ = Msh%Edg(iEdg,:)
@@ -1085,44 +1142,44 @@ CONTAINS
 
       i_hsh = Hash_find(Edg(1),Edg(2),Msh)
       IF(i_hsh == 0) THEN
-          CALL Force_Edge(Msh,Edg)
+        CALL Force_Edge(Msh,Edg,Verb=.true.)
+        i_hsh = Hash_find(Edg(1),Edg(2),Msh)
+        print *,'i_hsh',i_hsh, edg(:)
       ELSE
           IF(Msh%EIsOnbdr(i_hsh)) return
-
-          DO i=1,2
-              IF(.NOT. Msh%VIsOnBdr(Edg(i))) THEN 
-                  Msh%VIsOnBdr(Edg(i)) = .TRUE.
-                  Msh%Nb_VBdr = Msh%Nb_VBdr +1
-                  Msh%VBdr(Msh%Nb_VBdr) = Edg(i)
-              END IF
-          END DO
-
-          Msh%Nb_EBdr = Msh%Nb_EBdr +1
-          Msh%Bdr(Msh%Nb_EBdr,:) = Edg
-          Msh%EIsOnbdr(i_hsh) = .TRUE.
-
-            Vect_dir = Msh%Coord(Edg(2),:) - Msh%Coord(Edg(1),:)
-            norm(1) = vect_dir(2); norm(2) = -vect_dir(1)
-
-            iCell = Msh%EdgNeigh(i_hsh,1); 
-
-            if (present(Verb).AND. Msh%EdgNeigh(i_hsh,2) .NE. 0) then; if(Verb) then; 
-              print *,"error, ADD_Bdr, boundary not on the edge", Edg
-            end if;   end if
-
-            Cell_ = Msh%Cells(iCell)
-            
-            Ver = Edg2Ver(Edg,Cell_); Ver = FINDLOC(Cell_%Sommets(:),Ver,DIM=1)
-
-            pt_test = (Msh%Coord(Edg(1),:) + Msh%Coord(Edg(2),:))*0.5_prec + norm
-            coord = Coord_Bary_FromTri(Cell_,Msh,pt_test)
-
-            IF(coord(Ver) .LT. 1) THEN; 
-                Msh%EdgNeigh(i_hsh,1) = Msh%EdgNeigh(i_hsh,2); 
-                Msh%EdgNeigh(i_hsh,2) = iCell; 
-            ENDIF
-          
       END IF
+
+      DO i=1,2; IF(.NOT. Msh%VIsOnBdr(Edg(i))) THEN 
+        Msh%VIsOnBdr(Edg(i)) = .TRUE.
+        Msh%Nb_VBdr = Msh%Nb_VBdr +1
+        Msh%VBdr(Msh%Nb_VBdr) = Edg(i)
+      END IF; END DO
+
+      Msh%Nb_EBdr = Msh%Nb_EBdr +1
+      Msh%Bdr(Msh%Nb_EBdr,:) = Edg
+      Msh%EIsOnbdr(i_hsh) = .TRUE.
+
+        Vect_dir = Msh%Coord(Edg(2),:) - Msh%Coord(Edg(1),:)
+        norm(1) = vect_dir(2); norm(2) = -vect_dir(1)
+
+        iCell = Msh%EdgNeigh(i_hsh,1); 
+
+        ! if (present(Verb).AND. Msh%EdgNeigh(i_hsh,2) .NE. 0) then; if(Verb) then; 
+        !   print *,"error, ADD_Bdr, boundary not on the edge", Edg
+        ! end if;   end if
+
+        Cell_ = Msh%Cells(iCell)
+        
+        Ver = Edg2Ver(Edg,Cell_); Ver = FINDLOC(Cell_%Sommets(:),Ver,DIM=1)
+
+        pt_test = (Msh%Coord(Edg(1),:) + Msh%Coord(Edg(2),:))*0.5_prec + norm
+        coord = Coord_Bary_FromTri(Cell_,Msh,pt_test)
+
+        IF(coord(Ver) .LT. 1) THEN; 
+            Msh%EdgNeigh(i_hsh,1) = Msh%EdgNeigh(i_hsh,2); 
+            Msh%EdgNeigh(i_hsh,2) = iCell; 
+        ENDIF
+          
 
   END SUBROUTINE add_bdr
 
@@ -1155,6 +1212,8 @@ CONTAINS
 
     INTEGER, DIMENSION(40) :: cavity
     INTEGER, DIMENSION(:,:), ALLOCATABLE :: boundary
+ 
+    ! CALL WriteMesh("skelette.mesh",Msh, Verb=.False.)
 
     IF(present(Verb)) then; if(Verb) then; 
       print *,"----------------------------- Creating New Mesh -------------------"
@@ -1166,7 +1225,7 @@ CONTAINS
 
     Msh_D%max_neigh_Cell=3
     Msh_D%Nb_EBdr = 0; Msh_D%Nb_VBdr =0; Msh_D%max_neigh_Ver = 0
-    CALL ALLOCATE_Mesh(Msh_D,Nb_Ver = Msh%Nb_Ver +4 ,Nb_Cell = Nb_Cellf, Nb_Edg= Nb_Edgf)
+    CALL ALLOCATE_Mesh(Msh_D,Nb_Ver = Msh%Nb_Ver +4 ,Nb_Cell = Nb_Cellf, Nb_Edg= Nb_Edgf, Nb_EBdr = Msh%Nb_EBdr,Nb_VBdr= Msh%Nb_VBdr)
 
     Msh_D%Cells(:) = Void_Cell
     ! crée 4 points en plus  qui seront la boite du maillage (+ epsilon )(!= eps0)
@@ -1218,40 +1277,14 @@ CONTAINS
       IF(present(Verb).AND. (mod(i,100) ==0)) then; if(Verb) then; 
         write(*,fmt='("======================= adding ",i5,"e Point ", f8.3,f8.3," =================")') i, Msh%Coord(i,:)
       end if;   end if
-      sizeof_cavity=0; sizeof_boundary =0;
-      CALL digging_a_hole(Msh_D,Point, cavity);
 
-      if(sizeof_cavity == 0) STOP "ERROR : point already there \n"
-
-      ALLOCATE(boundary(3*sizeof_cavity,3))
-      boundary = 0
-      CALL Boundary_hole(Msh_D, Cavity, boundary ) 
-      
-
-      NbCellMax= Msh_D%Nb_Cell + sizeof_boundary
-      Nb_Ver  = Msh_D%Nb_Ver +1
-      Nb_Edg  = Msh_D%Nb_Edg + sizeof_boundary  +1
-      Msh_D%max_neigh_Ver = max(Msh_D%max_neigh_Ver, sizeof_boundary)
-
-      IF(NbCellMax .GT. Size(Msh_D%Cells))          CALL REALLOC_Cells(Msh_D, NbCellMax)
-      IF(Nb_Ver    .GT. Size(Msh_D%Coord))          CALL REALLOC_Ver(Msh_D,Nb_Ver)
-      IF(Nb_Edg    .GT. Size(Msh_D%Edg(:,1)))       CALL REALLOC_Edg(Msh_D,Nb_Edg)
-      IF(Sizeof_Boundary .GT. Msh_D%Max_Neigh_Ver)  CALL REALLOC_V2C(Msh_D,Sizeof_Boundary)
-
-      Msh_D%Nb_Ver  = Nb_Ver
-      Msh_D%Nb_Edg  = Nb_Edg
-
-      CALL deleting_cavity(Msh_D,cavity)
-      Msh_D%Coord(Msh_D%Nb_Ver,:) = Point
-
-      CALL Starring_Point(Msh_D,cavity,boundary,Point)
-
-    Deallocate(boundary)
+      CALL add_Point(Msh_D, Point, ALLOCATED =.TRUE.,Verb= .FALSE.)
     END DO
 
-    CALL Write_vtk("carre_.vtk",Msh_D)
-
     CALL msh_neighbors_Tri(Msh_D)
+    CALL Write_vtk("carre_.vtk",Msh_D)
+    CALL WriteMesh("carre_.mesh",Msh_D)
+
 
 
     ! Remove the first 4 vertex and cells connected to them
@@ -1259,9 +1292,9 @@ CONTAINS
     ! Enforce boundary
     ! inside edges are now also boundary 
 
-
     IF(present(Verb)) then; if(Verb) then; 
       print *,"adding boundaries"
+      print *,"Size of boundary edges :", Msh%Nb_EBdr
     end if;   end if
     
     DEALLOCATE(Msh_D%Vbdr); ALLOCATE(Msh_D%VBdr(4+Msh%Nb_EBdr))
@@ -1273,28 +1306,28 @@ CONTAINS
     DO i=1,Msh%Nb_EBdr
       Edg = Msh%Bdr(i,:)
       i_Edg_d = Hash_find(Edg(1)+4,Edg(2)+4, Msh_D)
-      CALL add_bdr(Edg+4,Msh_D)
+      CALL add_bdr(Edg+4,Msh_D,Verb=.True.)
     END DO
 
 
     ! CALL Normal_Correction_OnBdr(Msh_D)
-
     ! CALL msh_neighbors_Tri(Msh_D)
 
-    CALL Connex_Comp(Msh_D)
+    CALL Connex_Comp(Msh_D,Verb=.False.)
 
     Nb_color = maxval(Msh_D%Cells%Color)
     ALLOCATE(Color_suppr(Nb_Color- 1))
     Color_suppr = 0
     Msh_D%Cells(:)%Cref = Msh_D%Cells(:)%color
+
     CALL Write_vtk("carre_full.vtk",Msh_D)
-    Call WriteMesh("carre_full.mesh",Msh_D)
+    Call WriteMesh("carre_full.mesh",Msh_D, Verb=.False.)
 
     i = hash_find(1,2,Msh_D)
     i = Msh_D%LstObj(i,3)
     Color_suppr(1) = Msh_D%Cells(i)%Color
 
-    !   !Nécessaire si domaine non Convexe
+    ! Nécessaire si domaine non Convexe
     ! IF(Nb_Color .GT. 2) THEN
     !   Nb_suppr = 1
 
@@ -1302,17 +1335,26 @@ CONTAINS
     !     IF(Msh_d%EdgNeigh(i,2) .NE. 0) THEN
     !     Cell_ = Msh_D%Cells(Msh_d%EdgNeigh(i,2))
     !     IF(ALL(Color_suppr .NE. Cell_%Color)) THEN
-    !       print *, Cell_%Color
+
+    !       IF(present(Verb)) then; if(Verb) then; 
+    !         print *,"deleting :", Cell_%Color
+    !       end if;   end if
     !       Nb_suppr = Nb_Suppr +1
     !       Color_suppr(Nb_Suppr) = Cell_%Color
     !     END IF
     !   END IF;      END DO
-
     ! END IF
+
+    ! IF(Nb_Color .GT. 1) THEN ; 
+    !   Color_suppr(1:Nb_Color-1) = [(i, i=1, Nb_Color-1)]
+    ! END IF
+
+    Color_suppr(1:Nb_Color-1) = (/1,3/)
 
     IF(present(Verb)) then; if(Verb) then; 
       Write(*, '("There is ",i2," Connex Component")') Nb_Color
       print *, "deleting Color nb :",Color_suppr
+      print *, "Number of Cell of that color :",Count(Msh_D%Cells(:)%Color == Color_suppr(1))
     end if;   end if
 
     i = 1
@@ -1328,6 +1370,11 @@ CONTAINS
     
     Msh_D%Nb_Ver = Msh_D%Nb_Ver - 4
     Msh_D%Coord(1:Msh%Nb_Ver,:) = Msh_D%Coord(5:Msh%Nb_Ver+4,:)
+    Msh_D%VIsOnBdr(1:Msh%Nb_Ver) = Msh_D%VIsOnBdr(5:Msh%Nb_Ver+4)
+    ! Msh_D%VBdr(1:Msh%Nb_VBdr) = Msh_D%VBdr(5:Msh%Nb_VBdr+4)
+    Msh_D%Nb_VBdr = Msh_D%Nb_VBdr - 4
+    Msh_D%Bdr(1:Msh%Nb_EBdr,:) = Msh_D%Bdr(5:Msh%Nb_EBdr+4,:)
+    Msh_D%Nb_EBdr = Msh_D%Nb_EBdr - 4
 
     DO i= 1,Msh_D%Nb_Cell
       Cell_ =  Msh_D%Cells(i)
@@ -1343,10 +1390,10 @@ CONTAINS
 
 
     CALL REALLOC_Mesh(Msh_D, Msh_D%Nb_Cell, Msh_D%Nb_Ver, Msh_D%Nb_Edg)
-    ! CALL msh_neighbors_Tri(Msh_D)
+    CALL msh_neighbors_Tri(Msh_D)
 
-    Call WriteMesh("carre_sparse.mesh",Msh_D)
-    CALL Write_vtk("carre_sparse.vtk",Msh_D)
+    ! Call WriteMesh("carre_sparse.mesh",Msh_D, Verb=.False.)
+    ! CALL Write_vtk("carre_sparse.vtk",Msh_D)
 
     IF(present(Verb)) then; if(Verb) then; 
       print *, Msh_D%Nb_Cell
@@ -1363,9 +1410,10 @@ CONTAINS
     TYPE(Mesh), INTENT(INOUT) :: Msh
     LOGICAL, INTENT(IN), OPTIONAL :: Verb
     TYPE(Cell) :: Cell_
+    CHARACTER(LEN=20) :: frmt
     INTEGER,    DIMENSION(Msh%Nb_Cell) :: influence_ring
     INTEGER :: nbr_influence, nbr_colored, id_last_seed, color
-    INTEGER :: iCell, i_edg
+    INTEGER :: iCell, i_edg, n
     LOGICAL :: isvalid
 
     IF(present(Verb)) then; if(Verb) then; 
@@ -1378,15 +1426,22 @@ CONTAINS
     nbr_colored   = 0         ! number of colored triangles
     id_last_seed  = 1         ! last seed
     color = 1                 ! color of the CC
+    n = 0
 
     DO WHILE(id_last_seed .LT. Msh%Nb_Cell)
       ! INIT THE SEED
       influence_ring(1)= id_last_seed;  nbr_influence =1;
       iCell = id_last_seed
+      n =0
 
       ! loop on the rings of neighbors  
       DO WHILE(iCell .NE. 0 .AND. nbr_influence .GT. 0)
-        
+        n= n+1
+        ! IF(mod(n,100) == 0) THEN; IF(present(Verb)) THEN; IF(Verb) THEN; 
+        !   Msh%Cells(:)%Cref = Msh%Cells(:)%color
+        !   write(frmt,'("coloring_",i5,".mesh")') n
+        !   CALL WriteMesh(frmt,Msh)
+        ! END IF; END IF; END IF
         iCell = influence_ring(nbr_influence)
         Cell_ = Msh%Cells(iCell)
         ! if the element isn't colored, color it and add it's valid edges
@@ -1495,15 +1550,17 @@ CONTAINS
     end if;   end if
     
     ! Def new Msh on centroid
-    CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = 0,Nb_VBdr=0,max_neigh_Ver=0)
+    CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = Msh_P%Nb_EBdr,Nb_VBdr= Msh_P%Nb_VBdr,max_neigh_Ver= Msh_P%max_neigh_Ver)
 
     Do n =1,Msh_%Nb_Cell
       Msh_temp%Coord(n,:) = Msh_%Cells(n)%Centroid(:)
     END DO
-
+    Msh_temp%Nb_Cell = 0
+    Msh_temp%Nb_Edg  = Msh_P%Nb_EBdr
     Msh_temp%Nb_Ver = Msh_%Nb_Cell
     Msh_temp%Nb_EBdr= Msh_P%Nb_EBdr
     Msh_temp%Bdr =    Msh_P%Bdr
+    Msh_temp%VBdr =   Msh_P%VBdr
 
     IF(present(Verb)) then; if(Verb) then; 
       print *,"Nb_Ver :",Msh_temp%Nb_Ver

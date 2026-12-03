@@ -303,7 +303,7 @@ MODULE mod_mesh
     SUBROUTINE WriteMesh(namefile, Msh,Verb)
         IMPLICIT NONE
         CHARACTER(LEN=*), INTENT(IN) :: namefile
-        TYPE(MESH), INTENT(INOUT) :: Msh
+        TYPE(MESH), INTENT(IN) :: Msh
         TYPE(Cell) :: iCell
         LOGICAL, INTENT(IN), OPTIONAL :: Verb
 
@@ -321,17 +321,38 @@ MODULE mod_mesh
         WRITE(20,'(A)') "Vertices"
         WRITE(20,'(I10)') Msh%NB_Ver
         DO i = 1, Msh%NB_Ver
-            WRITE(20,'(2F15.6,I3)') Msh%Coord(i,:), 0
+            WRITE(20,'(2F15.6,I3," ")') Msh%Coord(i,:), 0
         END DO
         WRITE(20,'(A)') blank
 
+
+        if (present(Verb)) then; if(Verb) then; 
+        print *,"nb Edges, boundary : ", Msh%Nb_Edg, Msh%Nb_EBdr
+        print *,Msh%Nb_Edg > 0 , ANY(Msh%EIsOnBdr(:)) , (Msh%Nb_Edg .LE. Size(Msh%EISOnBdr))
+        end if;   end if
+
+        IF(Msh%Nb_EBdr > 0 .AND. ANY(Msh%EIsOnBdr(:)) .AND. (Msh%Nb_EBdr .LE. Size(Msh%EISOnBdr))) THEN 
+        WRITE(20,'(A)') "Edges"
+        WRITE(20,'(I10)') Msh%Nb_EBdr
+
+        DO i = 1, Msh%Nb_EBdr
+            WRITE(20,'(2I10,I3," ")') Msh%Bdr(i,:), 2
+        END DO
+
+        WRITE(20,'(A)') blank
+        END IF
+
+
+        IF(Msh%Nb_Cell > 0 .AND. Msh%Nb_Cell .LE. Size(Msh%Cells(:))) THEN 
+        
         WRITE(20,'(A)') "Triangles"
         WRITE(20,'(I10)') Msh%Nb_Cell
         DO i = 1, Msh%Nb_Cell
             iCell = Msh%Cells(i)
-            WRITE(20,'(3I10,I10)') iCell%Sommets(:), iCell%Cref
+            WRITE(20,'(3I10,I3," ")') iCell%Sommets(:), iCell%Cref
         END DO
         WRITE(20,'(A)') blank
+        END IF
 
         Close(20)
 

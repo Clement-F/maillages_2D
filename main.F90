@@ -4,27 +4,29 @@ Program main
 
     TYPE(MESH) :: Msh,Msh_Vor, Msh_Ll
     INTEGER :: i
-
+    CHARACTER(LEN=30) :: frmt
     nan = IEEE_VALUE(nan, IEEE_QUIET_NAN)
     Msh%DIM = 2
     Msh%max_neigh_Cell=3
     Verbose = .TRUE.
 
     print *, "Reading mesh file..."
-    CALL ReadMesh("Meshes/refined.mesh",Msh)
+    CALL ReadMesh("Meshes/nacaAdap.mesh",Msh)
     print *, "Mesh file read successfully."
  
+    CALL WriteMesh("carre_primal.mesh",Msh, Verb=.TRUE.)
 
     CALL Voronoi(Msh, Msh_Vor)
 
     CALL Write_vtk("carre_comp.vtk",Msh_Vor)
 
-    DO i =1,100
+    DO i =1,101
         print *, "Lloyd iteration ", i
         CALL Lloyd(Msh_Vor, Msh_Ll,Msh, Verb=Verbose)
         CALL DEALLOCATE_Mesh(Msh_Vor)
         CALL COPY_Mesh(Msh_Ll,Msh_Vor)
-        IF(mod(i,10)==0)CALL Write_vtk("carre_out_"//Char(i)//".vtk",Msh_Ll)
+        Write(frmt,'(A,I3,A)') "carre_out_",i,".vtk"
+        IF(mod(i,10)==0 .OR. i .LT. 10)CALL Write_vtk(frmt,Msh_Ll)
         IF(i .LT. 5)CALL DEALLOCATE_Mesh(Msh_Ll)
     END DO
 
