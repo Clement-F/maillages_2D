@@ -465,11 +465,11 @@ CONTAINS
     NbCellMax= Msh%Nb_Cell + sizeof_boundary + security
     Nb_Ver  = Msh%Nb_Ver +1
     Nb_Edg  = Msh%Nb_Edg + sizeof_boundary  +1
+    Msh%max_neigh_Ver = max(Msh%max_neigh_Ver, sizeof_boundary)
 
     CALL REALLOC_Mesh(Msh, NbCellMax, Nb_Ver, Nb_Edg)
     Msh%Nb_Ver  = Nb_Ver
     Msh%Nb_Edg  = Nb_Edg
-    Msh%max_neigh_Ver = max(Msh%max_neigh_Ver, sizeof_boundary)
 
     ! print *, 'realloc cells to', NbCellMax
     ! print *, Msh%Nb_Cell, Sizeof_cavity
@@ -977,8 +977,9 @@ CONTAINS
   SUBROUTINE Mesh_Creation(Msh,Msh_D)
     !--------------------------------------------
     !
-    ! prends un maillage avec uniquement des noeuds et un bords
-    ! Calcul le maillage de Delaunay défini par cela
+    ! prends un maillage et considère uniquement ses noeuds et ses bord
+    ! Calcul le maillage de Delaunay défini par ses noeuds
+    ! Puis impose le bord par Forceage (Flip) 
     ! Si le maillage possède d'autres propriété, elles sont ignorée
     !
     !-------------------------------------------
@@ -995,6 +996,8 @@ CONTAINS
     INTEGER :: Nb_Cellf,Nb_Edgf
     INTEGER, DIMENSION(:), ALLOCATABLE :: Color_suppr, Bdr, VBdr
     INTEGER :: Nb_color, Nb_suppr
+
+    INTEGER :: NbCellMax, Nb_Ver, Nb_Edg
 
     INTEGER, DIMENSION(40) :: cavity
     INTEGER, DIMENSION(:,:), ALLOCATABLE :: boundary
@@ -1052,7 +1055,38 @@ CONTAINS
     DO i=1,Msh%Nb_Ver
       Point = Msh%Coord(i,:)
       IF(mod(i,100) ==0) write(*,fmt='("======================= adding ",i5,"e Point ", f8.3,f8.3," =================")') i, Msh%Coord(i,:)
-      CALL add_Point(Msh_D, Point)
+      
+      sizeof_cavity=0; sizeof_boundary =0;
+      CALL digging_a_hole(Msh_D,Point, cavity);
+
+      if(sizeof_cavity == 0) STOP "ERROR : point already there \n"
+
+      ALLOCATE(boundary(3*sizeof_cavity,3))
+      boundary = 0
+      CALL Boundary_hole(Msh_D, Cavity, boundary ) 
+      
+      ! print *,"sizes :", sizeof_Cavity, sizeof_Boundary
+      ! print *,"cavity :", Cavity(1:sizeof_Cavity)
+      ! print *,"boundary:",boundary(1:sizeof_Boundary,3)
+
+
+      NbCellMax= Msh%Nb_Cell + sizeof_boundary
+      Nb_Ver  = Msh%Nb_Ver +1
+      Nb_Edg  = Msh%Nb_Edg + sizeof_boundary  +1
+      Msh_D%max_neigh_Ver = max(Msh%max_neigh_Ver, sizeof_boundary)
+
+      IF(NbCellMax .GT. Size(Msh%Cells))    CALL REALLOC_Cells(Msh_D, NbCellMax)
+      IF(Nb_Ver    .GT. Size(Msh%Coord))    CALL REALLOC_Ver(Msh_D,Nb_Ver)
+      IF(Nb_Edg    .GT. Size(Msh%Edg(:,1))) CALL REALLOC_Edg(Msh_D,Nb_Edg)
+      IF(Sizeof_Boundary .GT. Msh_D%Max_Neigh_Ver) CALL REALLOC_V2C(Msh_D,Sizeof_Boundary)
+
+
+      CALL deleting_cavity(Msh_D,cavity)
+      Msh_D%Coord(Msh_D%Nb_Ver,:) = Point
+
+      CALL Starring_Point(Msh_D,cavity,boundary,Point)
+
+    Deallocate(boundary)
     END DO
 
     CALL Write_vtk("carre_.vtk",Msh_D)

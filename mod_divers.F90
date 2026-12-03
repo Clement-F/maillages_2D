@@ -756,9 +756,69 @@ CONTAINS
 
     SUBROUTINE REALLOC_Cells(Msh, Nb_Cell)
         IMPLICIT NONE
-        TYPE(Mesh) :: Msh
-        INTEGER :: Nb_Cell
+        TYPE(Mesh), INTENT(INOUT) :: Msh
+        INTEGER, INTENT(IN) :: Nb_Cell
+        TYPE(Cell), DIMENSION(1:Nb_Cell) :: New_Cell
+
+        New_Cell(1:Msh%Nb_Cell) = Msh%Cells(1:Msh%Nb_Cell)
+        DEALLOCATE(Msh%Cells)
+        ALLOCATE(Msh%Cells(Nb_Cell))
+        Msh%Cells(1:Msh%Nb_Cell)= New_Cell(1:Msh%Nb_Cell)
+
     END SUBROUTINE REALLOC_Cells
+
+    SUBROUTINE REALLOC_Ver(Msh, Nb_Ver)
+        IMPLICIT NONE
+        TYPE(Mesh), INTENT(INOUT) :: Msh
+        INTEGER, INTENT(IN) :: Nb_Ver
+
+        INTEGER, DIMENSION(1:Nb_Ver) :: Vref                ! Ref des sommets
+        INTEGER, DIMENSION(1:Nb_Ver) :: NbNeigh               ! Nombre de vertex voisins de chaque sommet
+        INTEGER, DIMENSION(1:Nb_Ver,1:Msh%max_neigh_Ver) :: VNeigh             ! Sommets voisins des sommets
+        INTEGER, DIMENSION(1:Nb_Ver,1:Msh%max_neigh_Ver) :: Ver2Cell            ! Mailles auquel appartient chaque sommet 
+        REAL(prec), DIMENSION(1:Nb_Ver,2) :: Coord           ! Coordonnées des sommets du maillage , de dimension (Nb_Ver0, 2)
+
+        Vref(1:Msh%Nb_Ver)      = Msh%Vref(1:Msh%Nb_Ver);           NbNeigh(1:Msh%Nb_Ver)   =Msh%NbNeigh(1:Msh%Nb_Ver)
+        VNeigh(1:Msh%Nb_Ver,:)  =Msh%VNeigh(1:Msh%Nb_Ver,:);        Ver2Cell(1:Msh%Nb_Ver,:) =Msh%Ver2Cell(1:Msh%Nb_Ver,:)
+        Coord(1:Msh%Nb_Ver,:)   =Msh%Coord(1:Msh%Nb_Ver,:)
+        DEALLOCATE(Msh%VRef,  Msh%NbNeigh, Msh%VNeigh, Msh%Ver2Cell, Msh%Coord)
+        ALLOCATE(Msh%VRef(Nb_Ver),  Msh%NbNeigh(Nb_Ver),  Msh%Coord(Nb_Ver,2), Msh%VNeigh(Nb_Ver,Msh%max_neigh_Ver), Msh%Ver2Cell(Nb_Ver,Msh%max_neigh_Ver))
+        Msh%VRef(1:Msh%Nb_Ver)      = Vref(1:Msh%Nb_Ver);           Msh%NbNeigh(1:Msh%Nb_Ver)   = NbNeigh(1:Msh%Nb_Ver)
+        Msh%VNeigh(1:Msh%Nb_Ver,:)  = VNeigh(1:Msh%Nb_Ver,:);       Msh%Ver2Cell(1:Msh%Nb_Ver,:) = Ver2Cell(1:Msh%Nb_Ver,:)
+        Msh%Coord(1:Msh%Nb_Ver,:)   = Coord(1:Msh%Nb_Ver,:)
+
+    END SUBROUTINE REALLOC_Ver
+
+    SUBROUTINE REALLOC_Edg(Msh, Nb_Edg)
+        IMPLICIT NONE
+        TYPE(Mesh), INTENT(INOUT) :: Msh
+        INTEGER, INTENT(IN) :: Nb_Edg
+
+        INTEGER, DIMENSION(1:Nb_Edg,2) :: Edg                ! Ref des sommets
+        INTEGER, DIMENSION(1:Nb_Edg,2) :: EdgNeigh               ! Nombre de vertex voisins de chaque sommet
+
+        Edg(1:Msh%Nb_Edg,:)      = Msh%Edg(1:Msh%Nb_Edg,:);           EdgNeigh(1:Msh%Nb_Edg,:)   =Msh%EdgNeigh(1:Msh%Nb_Edg,:)
+        DEALLOCATE(Msh%Edg,  Msh%EdgNeigh)
+        ALLOCATE(Msh%Edg(Nb_Edg,2),  Msh%EdgNeigh(Nb_Edg,2))
+        Msh%Edg(1:Msh%Nb_Edg,:)      = Edg(1:Msh%Nb_Edg,:);           Msh%EdgNeigh(1:Msh%Nb_Edg,:)   = EdgNeigh(1:Msh%Nb_Edg,:)
+
+    END SUBROUTINE REALLOC_Edg
+
+    SUBROUTINE REALLOC_V2C(Msh, neigh_ver)
+        IMPLICIT NONE
+        TYPE(Mesh), INTENT(INOUT) :: Msh
+        INTEGER, INTENT(IN) :: neigh_ver
+
+        INTEGER, DIMENSION(1:Msh%Nb_Ver,1:Neigh_Ver) :: Ver2Cell            ! Mailles auquel appartient chaque sommet
+        INTEGER :: i
+        Msh%max_neigh_Ver = max(Msh%max_neigh_Ver,Neigh_ver)
+
+        DO i=1,Msh%Nb_Ver;        Ver2Cell(i,1:Msh%NbNeigh(i)) = Msh%Ver2Cell(i,1:Msh%NbNeigh(i));      END DO
+        DEALLOCATE(Msh%Ver2Cell); ALLOCATE(Msh%Ver2Cell(Msh%Nb_Ver,Msh%max_neigh_Ver)); Msh%Ver2Cell(:,:) = 0
+        DO i=1,Msh%Nb_Ver;        Msh%Ver2Cell(i,1:Msh%NbNeigh(i)) = Ver2Cell(i,1:Msh%NbNeigh(i));      END DO
+
+
+    END SUBROUTINE REALLOC_V2C
 
     SUBROUTINE Out_Cell(inCell)
         IMPLICIT NONE
