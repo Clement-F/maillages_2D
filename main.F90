@@ -10,7 +10,7 @@ Program main
     Msh%max_neigh_Cell=3
 
     print *, "Reading mesh file..."
-    CALL ReadMesh("Meshes/refined_square_1.mesh",Msh)
+    CALL ReadMesh("Meshes/refined_square_3.mesh",Msh)
     print *, "Mesh file read successfully."
  
 

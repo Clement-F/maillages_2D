@@ -992,7 +992,7 @@ CONTAINS
 
     INTEGER, DIMENSION(2) :: Edg
     INTEGER :: iVer1,iVer2, i_Edg_d
-    INTEGER :: i, iBdr, node
+    INTEGER :: i,n, iBdr, node
     INTEGER :: Nb_Cellf,Nb_Edgf
     INTEGER, DIMENSION(:), ALLOCATABLE :: Color_suppr, Bdr, VBdr
     INTEGER :: Nb_color, Nb_suppr
@@ -1069,17 +1069,18 @@ CONTAINS
       ! print *,"cavity :", Cavity(1:sizeof_Cavity)
       ! print *,"boundary:",boundary(1:sizeof_Boundary,3)
 
+      NbCellMax= Msh_D%Nb_Cell + sizeof_boundary
+      Nb_Ver  = Msh_D%Nb_Ver +1
+      Nb_Edg  = Msh_D%Nb_Edg + sizeof_boundary  +1
+      Msh_D%max_neigh_Ver = max(Msh_D%max_neigh_Ver, sizeof_boundary)
 
-      NbCellMax= Msh%Nb_Cell + sizeof_boundary
-      Nb_Ver  = Msh%Nb_Ver +1
-      Nb_Edg  = Msh%Nb_Edg + sizeof_boundary  +1
-      Msh_D%max_neigh_Ver = max(Msh%max_neigh_Ver, sizeof_boundary)
+      IF(NbCellMax .GT. Size(Msh_D%Cells))          CALL REALLOC_Cells(Msh_D, NbCellMax)
+      IF(Nb_Ver    .GT. Size(Msh_D%Coord))          CALL REALLOC_Ver(Msh_D,Nb_Ver)
+      IF(Nb_Edg    .GT. Size(Msh_D%Edg(:,1)))       CALL REALLOC_Edg(Msh_D,Nb_Edg)
+      IF(Sizeof_Boundary .GT. Msh_D%Max_Neigh_Ver)  CALL REALLOC_V2C(Msh_D,Sizeof_Boundary)
 
-      IF(NbCellMax .GT. Size(Msh%Cells))    CALL REALLOC_Cells(Msh_D, NbCellMax)
-      IF(Nb_Ver    .GT. Size(Msh%Coord))    CALL REALLOC_Ver(Msh_D,Nb_Ver)
-      IF(Nb_Edg    .GT. Size(Msh%Edg(:,1))) CALL REALLOC_Edg(Msh_D,Nb_Edg)
-      IF(Sizeof_Boundary .GT. Msh_D%Max_Neigh_Ver) CALL REALLOC_V2C(Msh_D,Sizeof_Boundary)
-
+      Msh_D%Nb_Ver  = Nb_Ver
+      Msh_D%Nb_Edg  = Nb_Edg
 
       CALL deleting_cavity(Msh_D,cavity)
       Msh_D%Coord(Msh_D%Nb_Ver,:) = Point
