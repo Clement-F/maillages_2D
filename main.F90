@@ -11,7 +11,8 @@ Program main
     Verbose = .TRUE.
 
     print *, "Reading mesh file..."
-    CALL ReadMesh("Meshes/nacaAdap.mesh",Msh)
+    ! CALL ReadMesh("Meshes/Geometria_Transfinita.mesh",Msh_Vor)
+    CALL READMsh("Meshes/refined_square_1.msh",Msh)
     print *, "Mesh file read successfully."
  
     CALL WriteMesh("carre_primal.mesh",Msh, Verb=.TRUE.)

@@ -45,6 +45,7 @@ module mod_Var
     REAL(prec), ALLOCATABLE, DIMENSION(:,:) :: Coord           ! Coordonnées des sommets du maillage , de dimension (Nb_Ver0, 2)
 
     ! Edges 
+    INTEGER, ALLOCATABLE, DIMENSION(:)   :: Eref                  ! Ref des aretes
     INTEGER, ALLOCATABLE, DIMENSION(:,:) :: Edg                 ! Indices des deux sommets composant l'arete
     INTEGER, ALLOCATABLE, DIMENSION(:,:) :: EdgNeigh            ! Indices des deux cellules voisines de l'arete 
 

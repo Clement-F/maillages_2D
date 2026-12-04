@@ -1349,7 +1349,7 @@ CONTAINS
     !   Color_suppr(1:Nb_Color-1) = [(i, i=1, Nb_Color-1)]
     ! END IF
 
-    Color_suppr(1:Nb_Color-1) = (/1,3/)
+    ! Color_suppr(1:Nb_Color-1) = (/1,3/)
 
     IF(present(Verb)) then; if(Verb) then; 
       Write(*, '("There is ",i2," Connex Component")') Nb_Color

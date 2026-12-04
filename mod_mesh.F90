@@ -26,6 +26,8 @@ MODULE mod_mesh
         INTEGER :: io
         INTEGER :: i, dim, itemp
 
+        itemp = 0; Msh%Nb_Cell= 0; Msh%Nb_EBdr=0; Msh%Nb_Edg=0
+
         if (present(Verb)) then; if(Verb) then;
             print *, "Reading mesh file:", TRIM(namefile)
         end if;   end if
@@ -95,13 +97,40 @@ MODULE mod_mesh
         END IF
 
 
+        IF(TRIM(blank)=="Quadrilaterals") THEN 
+            READ(10,*) itemp
+
+            if (present(Verb)) then; if(Verb) then;
+                print *, "Number of cells:", Msh%Nb_Cell
+            end if;   end if
+
+            CALL REALLOC_Cells(Msh, Msh%Nb_Cell + itemp)
+            ! IF(ALLOCATED(Msh%Cells)) DEALLOCATE(Msh%Cells)
+            ! ALLOCATE(Msh%Cells(Msh%Nb_Cell + itemp))
+
+            Msh%Cells(:) = Void_cell
+
+            DO i = Msh%Nb_Cell+1, Msh%Nb_Cell + itemp
+                nCell =  Msh%Cells(i)
+
+                ALLOCATE(nCell%Sommets(4), nCell%CNeigh(4), nCell%Cell2Edg(4))
+                nCell%NbSom =4; nCell%index = i
+
+                READ(10,*) nCell%Sommets(1:4),nCell%cref
+                nCell%CNeigh(:) =0; nCell%Cell2Edg(:) =0
+                Msh%Cells(i) = nCell
+
+            END DO
+        END IF
+
         if (present(Verb)) then; if(Verb) then;
             print *, Msh%Cells(1)%Sommets(:)
         end if;   end if
 
         ! CALCUL DES VOISINS
-        CALL msh_neighbors_Tri(Msh,Verb)
-
+        IF(itemp ==  0) THEN; CALL msh_neighbors_Tri(Msh,Verb)
+        ELSE; CALL msh_neighbors(Msh,Verb)
+        END IF 
         ! CALCUL DES CENTRES DES MAILLES
         CALL Calc_center(Msh)
 
@@ -205,100 +234,107 @@ MODULE mod_mesh
 
     END SUBROUTINE Readvtk
 
-    ! SUBROUTINE ReadMsh(namefile,Msh)
+    SUBROUTINE ReadMsh(namefile,Msh,Verb)
 
-    !     IMPLICIT NONE
-    !     CHARACTER(LEN=*), INTENT(IN) :: namefile
-    !     TYPE(MESH), INTENT(INOUT) :: Msh
-    !     TYPE(Cell) :: nCell
-    !     INTEGER,DIMENSION(9) :: temp
-    !     REAL(prec), DIMENSION(2) :: XX1
-    !     REAL(prec) :: tempr
-    !     INTEGER :: n,i, nface, NElem
+        IMPLICIT NONE
+        CHARACTER(LEN=*), INTENT(IN) :: namefile
+        TYPE(MESH), INTENT(INOUT) :: Msh
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
+        TYPE(Cell) :: nCell
+        INTEGER,DIMENSION(9) :: temp
+        REAL(prec), DIMENSION(2) :: XX1
+        REAL(prec) :: tempr
+        INTEGER :: n,i, nface, NElem,ntype, pt, ios_back
 
-    !     OPEN(11,file=TRIM(namefile),status="old")
-    !     CALL JUMP(4,11)
+        OPEN(11,file=TRIM(namefile),status="old")
+        CALL JUMP(4,11)
 
-    !     READ(11,*) Msh%Nb_Ver
-    !     ALLOCATE(Msh%Coord(Msh%Nb_Ver,2))
+        READ(11,*) Msh%Nb_Ver
+        ALLOCATE(Msh%Coord(Msh%Nb_Ver,2), Msh%Vref(Msh%Nb_Ver), Msh%NbNeigh(Msh%Nb_Ver))
         
-    !     Msh%x_deb =10._prec**prec
-    !     Msh%y_deb =10._prec**prec
-    !     Msh%x_fin=-10._prec**prec
-    !     Msh%y_fin=-10._prec**prec
+        Msh%x_deb =10._prec**prec
+        Msh%y_deb =10._prec**prec
+        Msh%x_fin=-10._prec**prec
+        Msh%y_fin=-10._prec**prec
 
-    !     !! Grid points allocation !!
-    !     DO i=1,Msh%Nb_Ver
-    !         READ(11,*) temp(1),XX1,tempr
+        !! Grid points allocation !!
+        DO i=1,Msh%Nb_Ver
+            READ(11,*) temp(1),XX1,tempr
+            Msh%Coord(i,:)=XX1
+            Msh%Vref(i)=0
+            Msh%nbneigh(i)=0
+        END DO
 
-    !         Msh%Coord(i,:)=XX1
+        Msh%x_deb = minval(msh%Coord(:,1)); Msh%x_fin = maxval(msh%Coord(:,1))
+        Msh%y_deb = minval(msh%Coord(:,2)); Msh%y_fin = maxval(msh%Coord(:,2))
 
-    !         Msh%Vref(i)=0
-    !         Msh%nbneigh(i)=0
-
-    !         Msh%x_deb=MIN(Msh%x_deb,XX1(1))
-    !         Msh%y_deb=MIN(Msh%y_deb,XX1(2))
-    !         Msh%x_fin=MAX(Msh%x_fin,XX1(1))
-    !         Msh%y_fin=MAX(Msh%y_fin,XX1(2))
-
-    !     END DO
-    !     CALL JUMP(2,11)
+        CALL JUMP(2,11)
 
 
-    !     !! Determine the number of tri !!
-    !     READ(11,*) NElem
+        !! Determine the number of tri !!
+        READ(11,*) NElem
 
-    !     ! ALLOCATE(Msh%Edg(Msh%Nb_Cell,2),Msh%EIsOnBdr(Msh%Nb_Cell))
-    !     Msh%Nb_Ebdr=0
-    !     Msh%Nb_Edg =0
+        ! ALLOCATE(Msh%Edg(Msh%Nb_Cell,2),Msh%EIsOnBdr(Msh%Nb_Cell))
+        ALLOCATE(Msh%Bdr(NElem,2),Msh%Eref(NElem),Msh%EIsOnBdr(NElem))
+        Msh%Nb_Ebdr=0
+        Msh%Nb_Edg =0
 
-    !     bcl_face:DO nface=1,NElem
-    !     READ(11,*) temp(1:7)
+        bcl_face:DO nface=1,NElem
+        READ(11,*) temp(1:7)
 
-    !     IF (temp(2)/=1) EXIT bcl_face
+        IF (temp(2)/=1) EXIT bcl_face
+            msh%NB_EBdr=msh%NB_EBdr+1
+            Msh%Bdr(msh%NB_EBdr,:)=(/temp(6),temp(7)/)
+            Msh%Eref(msh%NB_EBdr)=temp(4)
+            Msh%Vref(temp(6))=temp(4)
+        END DO bcl_face
 
-    !     nb_bdr_edges=nb_bdr_edges+1
-    !     bdr_edge_nodes(nb_bdr_edges,:)=(/temp(6),temp(7)/)
-    !     bdr_edge_ref(nb_bdr_edges)=temp(4)
-        
-    !     point(temp(6))%ref=temp(4)
-    !     END DO bcl_face
+        ! nb_face_bdr_gmsh=nb_bdr_edges     ! Number of bdry faces !
+        Msh%Nb_Cell = nelem-Msh%Nb_Ebdr    ! Number of cells      !
+        ALLOCATE(Msh%Cells(Msh%Nb_Cell))
 
-    !     nb_face_bdr_gmsh=nb_bdr_edges     ! Number of bdry faces !
-    !     nb_cell=nelem-nb_face_bdr_gmsh    ! Number of cells      !
-    !     ALLOCATE(mesh(nb_cell))
+        CLOSE(11)
+        OPEN(11,file=TRIM(namefile),status="old")
+        CALL JUMP(8+Msh%Nb_Ver+Msh%Nb_EBdr,11)
 
-    !     CLOSE(11)
-    !     OPEN(11,file=TRIM(name_mesh),status="old")
-    !     CALL JUMP(8+nb_pts+nb_face_bdr_gmsh,11)
+        !! Mesh nodes and number of neighboring cells of the node !!
+        DO n=1,Msh%Nb_Cell
+            READ(11,*) temp(1:8)
+            print *, temp(1:8)
 
-    !     !! Mesh nodes and number of neighboring cells of the node !!
-    !     DO ncell=1,nb_cell
-    !     READ(11,*) temp(1:8)
-    !     BACKSPACE(11, IOSTAT=ios_back)
-    !     IF (ios_back /= 0) THEN
-    !         WRITE(*,*) "ERROR IN BACKSPACE IN  SUBROUTINE ReadMsh"
-    !         STOP
-    !     END IF
-        
-    !     ntype=temp(2)+1
-    !     mesh(ncell)%nb_face=ntype
-    !     ALLOCATE(mesh(ncell)%node(ntype),mesh(ncell)%neigh(ntype))
-    !     ALLOCATE(mesh(ncell)%length(ntype),mesh(ncell)%Normal(ntype,2))
-        
-    !     READ(11,*) temp(1:5+ntype)
-    !     mesh(ncell)%ref=temp(4)
-    !     mesh(ncell)%node(1:ntype)=temp(6:5+ntype)
+            BACKSPACE(11, IOSTAT=ios_back)
+            IF (ios_back /= 0) THEN
+                WRITE(*,*) "ERROR IN BACKSPACE IN  SUBROUTINE ReadMsh"
+                STOP
+            END IF
 
-    !     DO npt=1,ntype
-    !         pt=mesh(ncell)%node(npt)
-    !         point(pt)%nb_neigh=point(pt)%nb_neigh+1
-    !     END DO
-    !     END DO
+            nCell = Msh%Cells(n)
+            ntype=temp(2)+1
+            nCell%NbSom=ntype
+            ALLOCATE(nCell%Sommets(ntype),nCell%CNeigh(ntype), nCell%Cell2Edg(ntype))
+            ! ALLOCATE(mesh(ncell)%length(ntype),mesh(ncell)%Normal(ntype,2))
+            
+            READ(11,*) temp(1:5+ntype)
+            nCell%Cref=temp(4)
+            nCell%Sommets(1:ntype)=temp(6:5+ntype)
 
-    !     CLOSE(11)
+            DO i=1,ntype
+                pt=nCell%Sommets(i)
+                Msh%NbNeigh(pt)=Msh%NbNeigh(pt)+1
+            END DO
+            nCell%index = temp(1) - Msh%Nb_EBdr
+            Msh%Cells(n)=nCell
+        END DO
 
-    ! END SUBROUTINE ReadMsh
+        CLOSE(11)
+
+        ! CALCUL DES VOISINS
+        CALL msh_neighbors_Tri(Msh,Verb=.False.)
+
+        ! CALCUL DES CENTRES DES MAILLES
+        CALL Calc_center(Msh)     
+
+    END SUBROUTINE ReadMsh
 
     SUBROUTINE WriteMesh(namefile, Msh,Verb)
         IMPLICIT NONE
@@ -461,13 +497,13 @@ MODULE mod_mesh
 
         DO i = 1, Msh%Nb_Cell;   
             iTri = Msh%Cells(i)
-            ! print *,iTri%index
+            print *,iTri%index
             DO iEdg = 1, 3
 
                 iVer1 = iTri%Sommets(tri2edg(iEdg,1))
                 iVer2 = iTri%Sommets(tri2edg(iEdg,2))
 
-                j_hsh = hash_find(iVer1,iVer2,Msh)
+                j_hsh = hash_find(iVer1,iVer2,Msh, Verb=.False.)
 
                 IF(j_hsh /= 0) THEN !Edge found in hashtable (update)
 

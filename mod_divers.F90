@@ -806,7 +806,7 @@ CONTAINS
         TYPE(Cell), DIMENSION(1:Nb_Cell) :: New_Cell
 
         New_Cell(1:Msh%Nb_Cell) = Msh%Cells(1:Msh%Nb_Cell)
-        DEALLOCATE(Msh%Cells)
+        IF(ALLOCATED(Msh%Cells)) DEALLOCATE(Msh%Cells)
         ALLOCATE(Msh%Cells(Nb_Cell))
         Msh%Cells(1:Msh%Nb_Cell)= New_Cell(1:Msh%Nb_Cell)
 
