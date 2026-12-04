@@ -10,6 +10,9 @@ MODULE mod_divers
 CONTAINS
 
     FUNCTION Bin(Logical)
+        !-----------------------------------------------------------
+        !     Convert a logical value to an integer (1 for .TRUE., 0 for .FALSE.)
+        !-----------------------------------------------------------
         IMPLICIT NONE
         LOGICAL, INTENT(IN) :: Logical
         INTEGER :: Bin
@@ -23,6 +26,12 @@ CONTAINS
     END FUNCTION Bin
 
     SUBROUTINE jump(kn,id)
+        !-----------------------------------------------------------
+        !   RETURN : NONE
+        !   ENTRY  : INT(kn), INT(id)
+        !-----------------------------------------------------------
+        !   Skip 'kn' lines in the file with unit number 'id'
+        !-----------------------------------------------------------
         IMPLICIT NONE
 
         INTEGER,INTENT(IN) :: kn,id
@@ -36,7 +45,13 @@ CONTAINS
 
     END SUBROUTINE jump
 
-    FUNCTION det(v1,v2,v3) ! Deteminant de 2/3 vecteurs de taille 2/3
+    FUNCTION det(v1,v2,v3) 
+        !-----------------------------------------------------------
+        ! RETURN : Real
+        ! ENTRY  : (2/3) (2/3)-DIM Real
+        !-----------------------------------------------------------
+        ! Deteminant de 2/3 vecteurs de taille 2/3
+        !-----------------------------------------------------------
         IMPLICIT NONE
 
         REAL(prec),DIMENSION(:), INTENT(IN) ::v1,v2
@@ -48,7 +63,13 @@ CONTAINS
             & det = v1(1)*v2(2)*v3(3) + v1(2)*v2(3)*v3(1) + v1(3)*v2(1)*v3(2) - v1(3)*v2(2)*v3(1) - v2(3)*v3(2)*v1(1) - v3(3)*v1(2)*v2(1)
     END FUNCTION det
 
-    FUNCTION normalized(vect) ! normalise un vecteur de taille 2
+    FUNCTION normalized(vect) 
+        !-----------------------------------------------------------
+        ! RETURN : 2-DIM Real
+        ! ENTRY  : 2-DIM Real
+        !----------------------------------------------------------
+        ! normalise un vecteur de taille 2
+        !-----------------------------------------------------------
         IMPLICIT NONE
         REAL(prec), DIMENSION(2), INTENT(IN) :: vect
         REAL(prec), DIMENSION(2) :: normalized
@@ -63,7 +84,13 @@ CONTAINS
         !     norm2 = sqrt(vect(1)**2+vect(2)**2)
     ! END FUNCTION
 
-    Function CheckIntersect(P1,P2, Q1,Q2)       ! Check if the segment (P1,P2) intersects with the segment (Q1,Q2)
+    Function CheckIntersect(P1,P2, Q1,Q2)       
+        !-------------------------------------------------------
+        ! LOGICAL RETURN
+        ! ENTRY : P1,P2,Q1,Q2 : 2-dimensional real
+        !-------------------------------------------------------
+        ! Check if the segment (P1,P2) intersects with the segment (Q1,Q2)
+        !-------------------------------------------------------
         IMPLICIT NONE
         REAL(prec), DIMENSION(2) :: P1,P2, Q1,Q2 !(Ax,Bx,Ay,By)
         REAL(prec) :: t,u
@@ -85,14 +112,20 @@ CONTAINS
 
         t = (k1*d - k2*b)/det;       
         u = (k2*a - k1*c)/det
-        print *, "det=",det," a=",a," b=",b," c=",c," d=",d
-        print *, "t=",t," u=",u
+        ! print *, "det=",det," a=",a," b=",b," c=",c," d=",d
+        ! print *, "t=",t," u=",u
         ! print *, -eps0 .LT. t ,t .LT. 1+eps0, -eps0 .LT. u , u .LT. 1+eps0
         IF(( eps0 .LT. t .AND. t .LT. 1-eps0) .AND. (eps0 .LT. u .AND. u .LT. 1-eps0) ) CheckIntersect = .TRUE.
 
     END Function CheckIntersect
 
-    Function Intersect(P1,P2, Q1,Q2)       ! Check if the segment (P1,P2) intersects with the segment (Q1,Q2)
+    Function Intersect(P1,P2, Q1,Q2)       
+        !-------------------------------------------------------
+        ! 2-DIM real RETURN
+        ! ENTRY : P1,P2,Q1,Q2 : 2-dimensional real
+        !-------------------------------------------------------
+        ! IF intersects, return the intersection point
+        !-------------------------------------------------------
         IMPLICIT NONE
         REAL(prec), DIMENSION(2) :: Intersect
         REAL(prec), DIMENSION(2) :: P1,P2, Q1,Q2 !(Ax,Bx,Ay,By)
@@ -124,7 +157,13 @@ CONTAINS
 
     END Function Intersect
 
-    FUNCTION Signed_Surface(A,B,C)              ! Calcul la surface signée du triangle ABC
+    FUNCTION Signed_Surface(A,B,C)              
+        !-----------------------------------------------------------
+        ! RETURN : Real
+        ! ENTRY  : 3 2-Dim Real
+        !-----------------------------------------------------------
+        ! Calcul la surface signée du triangle ABC
+        !-----------------------------------------------------------
         IMPLICIT NONE
         REAL(prec), DIMENSION(2), INTENT(IN) :: A,B,C
         REAL(prec) :: Signed_Surface
@@ -135,7 +174,13 @@ CONTAINS
         Signed_Surface = 0.5_prec*(det(subs1,subs2)) + eps0
     END FUNCTION Signed_Surface
 
-    FUNCTION Coord_Bary(A,B,C,P)  ! Calcul les coordonnées barycentriques du point P dans le triangle ABC
+    FUNCTION Coord_Bary(A,B,C,P)  
+        !-----------------------------------------------------------
+        ! RETURN : 3-DIM Real
+        ! ENTRY  : 3 2-DIM REAL(A,B,C) + 1 2-DIM REAL(P)
+        !-----------------------------------------------------------
+        ! Calcul les coordonnées barycentriques du point P dans le triangle ABC
+        !-----------------------------------------------------------
         IMPLICIT NONE
         REAL(prec), DIMENSION(2), INTENT(IN) :: A,B,C,P
         REAL(prec), DIMENSION(3) :: Coord_Bary
@@ -146,7 +191,13 @@ CONTAINS
 
     END FUNCTION Coord_Bary
 
-    FUNCTION Coord_Bary_FromTri(iTri,Msh,P)  ! Calcul les coordonnées barycentriques du point P dans le triangle ABC
+    FUNCTION Coord_Bary_FromTri(iTri,Msh,P)  
+        !-----------------------------------------------------------
+        ! RETURN : 3-DIM Real
+        ! ENTRY  : 1 Cell, 1 Mesh, 1 3-DIM Real
+        !-----------------------------------------------------------
+        ! Calcul les coordonnées barycentriques du point P dans le triangle iTri
+        !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(Cell) :: iTri
         TYPE(Mesh) :: Msh
@@ -164,7 +215,13 @@ CONTAINS
 
     END FUNCTION Coord_Bary_FromTri
 
-    FUNCTION Is_inside_triangle(A,B,C,P)        ! Check if the point P is inside the triangle ABC
+    FUNCTION Is_inside_triangle(A,B,C,P)        
+        !-----------------------------------------------------------
+        !   RETURN : LOGICAL
+        !   ENTRY  : 3 2-DIM REAL(A,B,C) 1-DIM Real(P)
+        !-----------------------------------------------------------
+        ! Check if the point P is inside the triangle ABC
+        !-----------------------------------------------------------
         IMPLICIT NONE
         REAL(prec), DIMENSION(2), INTENT(IN) :: A,B,C,P
         LOGICAL :: Is_inside_triangle
@@ -175,7 +232,13 @@ CONTAINS
 
     END FUNCTION Is_inside_triangle
 
-    SUBROUTINE Calc_center(Msh)                 ! Calcul les centres des mailles du maillage (circumcenter ou barycentre)
+    SUBROUTINE Calc_center(Msh)                 
+        !-----------------------------------------------------------
+        !   RETURN : None
+        !   ENTRY  : Mesh
+        !-----------------------------------------------------------
+        ! Calcul les centres des mailles du maillage (circumcenter ou barycentre)
+        !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
         TYPE(Cell) :: iTri
@@ -205,7 +268,13 @@ CONTAINS
 
     END SUBROUTINE Calc_center
 
-    SUBROUTINE Calc_Surface(Msh)
+    SUBROUTINE Calc_Surface(Msh)           
+        !-----------------------------------------------------------
+        !   RETURN : NONE
+        !   ENTRY  : Mesh           
+        !-----------------------------------------------------------
+        ! Add the current cells surface to the mesh property           
+        !-----------------------------------------------------------
         TYPE(Mesh), INTENT(INOUT) :: Msh
         TYPE(Cell) :: nCell
         INTEGER :: n,i
@@ -228,7 +297,14 @@ CONTAINS
 
     END SUBROUTINE Calc_Surface
 
-    SUBROUTINE Calc_Centroid(Msh,verb)
+    SUBROUTINE Calc_Centroid(Msh,verb)           
+        !-----------------------------------------------------------
+        !   RETURN : NONE
+        !   ENTRY  : Mesh , LOGICAL           
+        !-----------------------------------------------------------
+        !   add the cell's centroid to the mesh property
+        !   IF the mesh is triangular, centroid = (A+B+C)/Surf
+        !-----------------------------------------------------------
         TYPE(MESH), INTENT(INOUT) :: Msh 
         TYPE(CELL) :: nCell
         INTEGER :: n,i 
@@ -258,19 +334,29 @@ CONTAINS
             nCell%Centroid = nCell%Center
         END IF
 
+        ! print *,nCell%Centroid
 
-        if (present(Verb)) then; if(Verb) then;
-            print *,nCell%Centroid
-        end if;   end if
-
-            
         Msh%Cells(n) = nCell
         END DO
+
+        ! if (present(Verb)) then; if(Verb) then;
+        !     print *,nCell%Centroid
+        ! end if;   end if
+
+            
+        ! Msh%Cells(n) = nCell
+        ! END DO
 
 
     END SUBROUTINE Calc_Centroid
 
-    FUNCTION Circumcenter(A, B, C)              ! Calcul le circumcenter du triangle ABC
+    FUNCTION Circumcenter(A, B, C)                                    
+        !-----------------------------------------------------------
+        !   RETURN : 2-DIM Real
+        !   ENTRY  : 3 2-DIM Real           
+        !-----------------------------------------------------------
+        ! Calcul le circumcenter du triangle ABC           
+        !-----------------------------------------------------------
         IMPLICIT NONE
         REAL(prec), DIMENSION(2), INTENT(IN) :: A, B, C
         REAL(prec), DIMENSION(2) :: circumcenter
@@ -283,7 +369,13 @@ CONTAINS
 
     END FUNCTION Circumcenter
 
-    SUBROUTINE Permute_Vertex_onCell(iVer,jVer, nCell, verb)  ! Permute vertex i and j in Sommets(nCell,:)
+    SUBROUTINE Permute_Vertex_onCell(iVer,jVer, nCell, verb)             
+        !-----------------------------------------------------------
+        !   RETURN : NONE
+        !   ENTRY  : 2 INT(iVer,jVer); 1 Cell; LOGICAL   
+        !-----------------------------------------------------------
+        ! Permute vertex i and j in Sommets(nCell,:)           
+        !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(Cell) :: nCell
         INTEGER,INTENT(IN) :: iVer,jVer
@@ -304,7 +396,13 @@ CONTAINS
 
     END SUBROUTINE
 
-    SUBROUTINE Insert_Vertex_onCell(iVer,jVer,nCell,bef_aft)   ! Insert vertex i behind/after Vertex j in Sommets(nCell,:)
+    SUBROUTINE Insert_Vertex_onCell(iVer,jVer,nCell,bef_aft)                   
+        !-----------------------------------------------------------
+        !   RETURN : NONE
+        !   ENTRY  : 2 INT(iVer,jVer); 1 Cell; LOGICAL
+        !----------------------------------------------------------- 
+        ! Insert vertex i behind/after Vertex j in Sommets(nCell,:)           
+        !-----------------------------------------------------------
         IMPLICIT NONE
         INTEGER,INTENT(IN) :: iVer,jVer
         TYPE(Cell) :: nCell
@@ -327,7 +425,13 @@ CONTAINS
 
     END SUBROUTINE Insert_Vertex_onCell
 
-    FUNCTION hash_find(iVer1, iVer2, Msh,verb) RESULT(j_hsh)     ! Give the index of the edge (iVer1,iVer2) in the hash table, or 0 if not found
+    FUNCTION hash_find(iVer1, iVer2, Msh,verb) RESULT(j_hsh)                
+        !-----------------------------------------------------------
+        !   RETURN : INTEGER
+        !   ENTRY  : 2 INT(iVer1, iVer2); Mesh; Logical
+        !-----------------------------------------------------------
+        ! Give the index of the edge (iVer1,iVer2) in the hash table, or 0 if not found           
+        !-----------------------------------------------------------
         IMPLICIT NONE
         INTEGER, INTENT(IN) :: iVer1, iVer2
         TYPE(MESH), INTENT(IN) :: Msh
@@ -353,7 +457,16 @@ CONTAINS
 
     END FUNCTION hash_find
 
-    SUBROUTINE hash_add(iVer1, iVer2, iTri, Msh, i_hsh)     ! Add the edge (iVer1,iVer2) with triangle iTri to the hash table, or update the second triangle assigned to the edge if it already exists
+    SUBROUTINE hash_add(iVer1, iVer2, iTri, Msh, i_hsh)                           
+        !-----------------------------------------------------------
+        !   RETURN : NONE
+        !   ENTRY  : 4 INT(iVer1, iVer2, iTri, i_hsh); Mesh
+        !-----------------------------------------------------------
+        !   I_hsh is the pre-search for the edge (iVer1,iVer2); 
+        !   i_hsh = 0 iff the edge is not already present
+        !   Add the edge (iVer1,iVer2) with triangle iTri to the hash table, 
+        !   Or update the second triangle assigned to the edge if it already exists           
+        !-----------------------------------------------------------
         IMPLICIT NONE
         INTEGER, INTENT(IN) :: iVer1, iVer2, iTri, i_hsh
         TYPE(MESH), INTENT(INOUT) :: Msh
@@ -394,7 +507,15 @@ CONTAINS
 
     END SUBROUTINE hash_add
 
-    SUBROUTINE hash_suppr(iVer1,iVer2,iTri, Msh)
+    SUBROUTINE hash_suppr(iVer1,iVer2,iTri, Msh)           
+        !-----------------------------------------------------------
+        !   RETURN : NONE
+        !   ENTRY  : 3 INT(iVer1,iVer2,iTri); Mesh           
+        !-----------------------------------------------------------
+        !   Deletes the relation between the edge (iVer1,iVer2) and the cell iTri
+        !   If it is the last Cell to join this edge it deletes the edge
+        !   When deleting the edge it makes sure to keep the list continuous
+        !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
         INTEGER, INTENT(IN) :: iVer1,iVer2, iTri
@@ -455,7 +576,15 @@ CONTAINS
 
     END SUBROUTINE hash_suppr
 
-    FUNCTION IsConvex(nCell, Msh)               ! Check if the cell nCell is convex
+    FUNCTION IsConvex(nCell, Msh)                                    
+        !-----------------------------------------------------------
+        !   RETURN : LOGICAL
+        !   ENTRY  : Cell ; Mesh
+        !----------------------------------------------------------- 
+        !   Check if the cell nCell is convex          
+        !   1st part is checking if the cell is self intersecting
+        !   2nd parti is checking if the cell has a 'dent' 
+        !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(Cell), INTENT(IN) :: nCell
         TYPE(MESH), INTENT(IN) :: Msh
@@ -509,7 +638,18 @@ CONTAINS
 
     END FUNCTION IsConvex
 
-    SUBROUTINE Fuse_cells(iCell,jCell,Msh,verb)
+    SUBROUTINE Fuse_cells(iCell,jCell,Msh,verb)           
+        !-----------------------------------------------------------
+        !   RETURN : NONE
+        !   ENTRY  : 2 Cell, Mesh, LOGICAL
+        !-----------------------------------------------------------
+        !   Fuse the cells iCell and jCell together
+        !   The resulting cell is a.s. non convex
+        !   Check for the common edge first
+        !   Then Cycle the jCell until it finds the edge back
+        !   It then cycle the iCell until finds the edge back
+        !   The properties are then added
+        !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
         TYPE(CELL), INTENT(INOUT) :: iCell,jCell
@@ -601,7 +741,14 @@ CONTAINS
 
     END SUBROUTINE
 
-    SUBROUTINE Cell_Delete(iCell,Msh)
+    SUBROUTINE Cell_Delete(iCell,Msh)           
+        !-----------------------------------------------------------
+        !   RETURN : NONE
+        !   ENTRY  : 1 Cell; Mesh
+        !-----------------------------------------------------------
+        !   Deletes the Cell 
+        !   and makes sure the surrounding cells are informed of the passing of their peer
+        !-----------------------------------------------------------
         INTEGER, INTENT(IN) :: iCell
         TYPE(MESH), INTENT(INOUT):: Msh
         TYPE(Cell) :: Cell_Neigh
@@ -631,7 +778,13 @@ CONTAINS
 
     END SUBROUTINE Cell_Delete
 
-    FUNCTION Edg2Ver(Edg,Tri)
+    FUNCTION Edg2Ver(Edg,Tri)           
+        !-----------------------------------------------------------
+        !   RETURN : INTEGER
+        !   ENTRY  : 1 2-DIM INT(Edg); Cell
+        !-----------------------------------------------------------
+        !   Return the Vertex from the triangle that is not on the Edg
+        !-----------------------------------------------------------
         IMPLICIT NONE
         INTEGER, DIMENSION(2),INTENT(IN) :: Edg 
         TYPE(Cell), INTENT(IN) :: Tri
@@ -645,7 +798,13 @@ CONTAINS
 
     END FUNCTION
 
-    FUNCTION Common_edge(Cell1,Cell2)
+    FUNCTION Common_edge(Cell1,Cell2)           
+        !-----------------------------------------------------------
+        !   RETURN : 2-DIM INTEGER
+        !   ENTRY  : 2 Cell
+        !-----------------------------------------------------------
+        !   Returns the Edg Common between the two cells (Cell1 and Cell2)
+        !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(Cell),INTENT(IN) :: Cell1,Cell2
         INTEGER :: Common_edge
@@ -654,7 +813,15 @@ CONTAINS
 
     END FUNCTION Common_edge
 
-    SUBROUTINE REALLOC_Mesh(Msh, Nb_Cell, Nb_Ver, Nb_Edg,Verb)
+    SUBROUTINE REALLOC_Mesh(Msh, Nb_Cell, Nb_Ver, Nb_Edg,Verb)           
+        !-----------------------------------------------------------         
+        !   RETURN : NONE
+        !   ENTRY  : Mesh, 3 INTEGER, LOGICAL  
+        !-----------------------------------------------------------
+        !   Reallocates the Msh and preserves the info
+        !   Handles a downsizing: if there was data on the array above Nb_ doesn't handle
+        !   Handles a sursizing : above Msh%Nb_ all 0
+        !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
         INTEGER, INTENT(IN) :: Nb_Cell, Nb_Ver, Nb_Edg
@@ -711,7 +878,14 @@ CONTAINS
         ! Msh_Cpy%Head = Msh%Head;                    Msh_Cpy%LstObj = Msh%LstObj
     END SUBROUTINE
 
-    SUBROUTINE ALLOCATE_Mesh(Msh,Nb_Cell, Nb_Ver, Nb_Edg, Nb_EBdr,Nb_VBdr,max_neigh_Ver )
+    SUBROUTINE ALLOCATE_Mesh(Msh,Nb_Cell, Nb_Ver, Nb_Edg, Nb_EBdr,Nb_VBdr,max_neigh_Ver )           
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh; 3 INTEGER(Nb_Cell,Nb_Ver,Nb_Edg), 3 OPTIONAL INTEGER(Nb_EBdr,Nb_VBdr,max_neigh_Ver )          
+        !-----------------------------------------------------------
+        !   Allocates a mesh according to the specifics 
+        !   Could Allocate a skeletton           
+        !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
         INTEGER, INTENT(IN) :: Nb_Cell, Nb_Ver, Nb_Edg
@@ -729,7 +903,14 @@ CONTAINS
 
     END SUBROUTINE
 
-    SUBROUTINE DEALLOCATE_Mesh(Msh)
+    SUBROUTINE DEALLOCATE_Mesh(Msh)     
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh
+        !----------------------------------------------------------- 
+        !   Deallocates a mesh
+        !   Deletes the data forever
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
 
@@ -741,7 +922,15 @@ CONTAINS
 
     END SUBROUTINE DEALLOCATE_Mesh
 
-    SUBROUTINE Copy_Mesh(Msh,Msh_Cpy,Verb)
+    SUBROUTINE Copy_Mesh(Msh,Msh_Cpy,Verb)     
+        !----------------------------------------------------------- 
+        !   RETURN : Mesh
+        !   ENTRY  : 2 Mesh (1 Blank), LOGICAL
+        !----------------------------------------------------------- 
+        !   Copy the mesh (Msh) onto Msh_Cpy
+        !   Doesn't change Msh; If Msh_Cpy was Allocated -> Deallocates it
+        !   IF Msh was allocated over it's "size" (Nb_*) doesn't look at it
+        !----------------------------------------------------------- 
         TYPE(Mesh), INTENT(IN) :: Msh
         TYPE(Mesh), INTENT(INOUT):: Msh_Cpy
         TYPE(Cell) :: nCell
@@ -799,11 +988,22 @@ CONTAINS
 
     END SUBROUTINE Copy_Mesh
 
-    SUBROUTINE REALLOC_Cells(Msh, Nb_Cell)
+    SUBROUTINE REALLOC_Cells(Msh, Nb_Cell,Verb)     
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh, INTEGER, Logical
+        !----------------------------------------------------------- 
+        !   Reallocates only the Cell parts of the mesh
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
         INTEGER, INTENT(IN) :: Nb_Cell
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
         TYPE(Cell), DIMENSION(1:Nb_Cell) :: New_Cell
+
+        if (present(Verb)) THEN; IF(Verb) then
+            print*, "REALLOC_Cells: ", Msh%Nb_Cell,',',Nb_Cell
+        end if; END IF
 
         New_Cell(1:Msh%Nb_Cell) = Msh%Cells(1:Msh%Nb_Cell)
         IF(ALLOCATED(Msh%Cells)) DEALLOCATE(Msh%Cells)
@@ -812,16 +1012,27 @@ CONTAINS
 
     END SUBROUTINE REALLOC_Cells
 
-    SUBROUTINE REALLOC_Ver(Msh, Nb_Ver)
+    SUBROUTINE REALLOC_Ver(Msh, Nb_Ver,Verb)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh, INTEGER, Logical
+        !----------------------------------------------------------- 
+        !   Reallocates only the Vertex parts of the mesh
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
         INTEGER, INTENT(IN) :: Nb_Ver
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
 
         INTEGER, DIMENSION(1:Nb_Ver) :: Vref                ! Ref des sommets
         INTEGER, DIMENSION(1:Nb_Ver) :: NbNeigh               ! Nombre de vertex voisins de chaque sommet
         INTEGER, DIMENSION(1:Nb_Ver,1:Msh%max_neigh_Ver) :: VNeigh             ! Sommets voisins des sommets
         INTEGER, DIMENSION(1:Nb_Ver,1:Msh%max_neigh_Ver) :: Ver2Cell            ! Mailles auquel appartient chaque sommet 
         REAL(prec), DIMENSION(1:Nb_Ver,2) :: Coord           ! Coordonnées des sommets du maillage , de dimension (Nb_Ver0, 2)
+
+        if (present(Verb)) THEN; IF(Verb) then
+            print *, "REALLOC_Ver: ", Msh%Nb_Ver,',',Nb_Ver
+        end if; END IF
 
         Vref(1:Msh%Nb_Ver)      = Msh%Vref(1:Msh%Nb_Ver);           NbNeigh(1:Msh%Nb_Ver)       =Msh%NbNeigh (1:Msh%Nb_Ver)
         VNeigh(1:Msh%Nb_Ver,:)  =Msh%VNeigh(1:Msh%Nb_Ver,:);        Ver2Cell(1:Msh%Nb_Ver,:)    =Msh%Ver2Cell(1:Msh%Nb_Ver,:)
@@ -837,13 +1048,24 @@ CONTAINS
 
     END SUBROUTINE REALLOC_Ver
 
-    SUBROUTINE REALLOC_Edg(Msh, Nb_Edg)
+    SUBROUTINE REALLOC_Edg(Msh, Nb_Edg,Verb)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh, INTEGER, Logical
+        !----------------------------------------------------------- 
+        !   Reallocates only the Edg parts of the mesh
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
         INTEGER, INTENT(IN) :: Nb_Edg
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
 
         INTEGER, DIMENSION(1:Nb_Edg,2) :: Edg                ! Ref des sommets
         INTEGER, DIMENSION(1:Nb_Edg,2) :: EdgNeigh               ! Nombre de vertex voisins de chaque sommet
+
+        if (present(Verb)) THEN; IF(Verb) then
+            print *, "REALLOC_Edg: ", Msh%Nb_Edg,',',Nb_Edg
+        end if; END IF
 
         Edg(1:Msh%Nb_Edg,:)      = Msh%Edg(1:Msh%Nb_Edg,:);           EdgNeigh(1:Msh%Nb_Edg,:)   =Msh%EdgNeigh(1:Msh%Nb_Edg,:)
         DEALLOCATE(Msh%Edg,  Msh%EdgNeigh)
@@ -852,15 +1074,25 @@ CONTAINS
 
     END SUBROUTINE REALLOC_Edg
 
-    SUBROUTINE REALLOC_V2C(Msh, neigh_ver)
+    SUBROUTINE REALLOC_V2C(Msh, neigh_ver,Verb)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh, INTEGER, Logical
+        !----------------------------------------------------------- 
+        !   Reallocates only the Vertex -> Cell parts of the mesh
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
         INTEGER, INTENT(IN) :: neigh_ver
+        LOGICAL, INTENT(IN), OPTIONAL :: Verb
 
         INTEGER, DIMENSION(1:Msh%Nb_Ver,1:Neigh_Ver) :: Ver2Cell            ! Mailles auquel appartient chaque sommet
         INTEGER :: i
 
-        print *, Msh%Nb_Ver,',',Neigh_ver
+        IF(present(Verb)) THEN; IF(Verb) then
+            print *, "REALLOC_V2C: ", Msh%Nb_Ver,',',Neigh_ver
+        end if; END IF
+
         Msh%max_neigh_Ver = max(Msh%max_neigh_Ver,Neigh_ver)
 
         DO i=1,Msh%Nb_Ver;  print*,i, Msh%NbNeigh(i);      Ver2Cell(i,1:Msh%NbNeigh(i)) = Msh%Ver2Cell(i,1:Msh%NbNeigh(i));      END DO
@@ -871,6 +1103,12 @@ CONTAINS
     END SUBROUTINE REALLOC_V2C
 
     SUBROUTINE Out_Cell(inCell)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Cell
+        !----------------------------------------------------------- 
+        !   Spits out all the info one could want on a cell
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         TYPE(Cell), INTENT(IN) :: inCell
         CHARACTER (len=63):: fmt_

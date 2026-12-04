@@ -1,5 +1,5 @@
--Voronoi
+-Structure code
+prendre en charge les Ref des arêtes et les bords du domaine
 
-
--Delaunay
-Ajouter l'update des edges pour l'ajout de point
+-Lloyd : 
+MAJ du calcul des Centroides

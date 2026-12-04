@@ -77,5 +77,5 @@ run: $(SORTIE)
 .PHONY : clean
 clean: 
 	@echo "Nettoyage";
-	rm -f *.o *.mod *.fig *.vtk;
+	rm -f *.o *.mod *.fig *.vtk *.mesh;
   

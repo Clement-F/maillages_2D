@@ -11,24 +11,24 @@ Program main
     Verbose = .TRUE.
 
     print *, "Reading mesh file..."
-    ! CALL ReadMesh("Meshes/Geometria_Transfinita.mesh",Msh_Vor)
-    CALL READMsh("Meshes/refined_square_1.msh",Msh)
+    ! CALL ReadMesh("Meshes/nacaAdap.mesh",Msh)
+    CALL READMsh("Meshes/refined_square_3.msh",Msh)
     print *, "Mesh file read successfully."
  
-    CALL WriteMesh("carre_primal.mesh",Msh, Verb=.TRUE.)
+    CALL WriteMesh("carre_primal.mesh",Msh, Verb=.False.)
 
     CALL Voronoi(Msh, Msh_Vor)
 
     CALL Write_vtk("carre_comp.vtk",Msh_Vor)
 
-    DO i =1,101
+    DO i =1,1001
         print *, "Lloyd iteration ", i
-        CALL Lloyd(Msh_Vor, Msh_Ll,Msh, Verb=Verbose)
+        CALL Lloyd(Msh_Vor, Msh_Ll,Msh, Verb=.FALSE.)
         CALL DEALLOCATE_Mesh(Msh_Vor)
         CALL COPY_Mesh(Msh_Ll,Msh_Vor)
         Write(frmt,'(A,I3,A)') "carre_out_",i,".vtk"
-        IF(mod(i,10)==0 .OR. i .LT. 10)CALL Write_vtk(frmt,Msh_Ll)
-        IF(i .LT. 5)CALL DEALLOCATE_Mesh(Msh_Ll)
+        IF(mod(i,100)==0 )CALL Write_vtk(frmt,Msh_Ll)
+        ! IF(i .LT. 5)CALL DEALLOCATE_Mesh(Msh_Ll)
     END DO
 
     print *, "Writing mesh file..."

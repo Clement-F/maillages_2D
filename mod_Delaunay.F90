@@ -15,80 +15,95 @@ MODULE Mod_Delaunay
 CONTAINS
 
 
-  SUBROUTINE IsDelauney(Msh,Verb)                  ! Check if the mesh is Delauney, if not print the first vertex inside the circumcircle of a triangle
-      IMPLICIT NONE
-      TYPE(MESH) :: Msh
-      TYPE(Cell) :: nCell
-      LOGICAL :: IsDelaun
-      INTEGER :: iCell, iVer,ipVer, jVer,jpVer, tVer
-      INTEGER :: i,j,n
-      LOGICAL, OPTIONAL :: Verb
+  SUBROUTINE IsDelauney(Msh,Verb)                  
+    !----------------------------------------------------------- 
+    !   RETURN : NONE
+    !   ENTRY  : Mesh, Logical
+    !----------------------------------------------------------- 
+    !   Check if the mesh is Delauney, 
+    !   if not print the first vertex inside the circumcircle of a triangle
+    !-----------------------------------------------------------
+    IMPLICIT NONE
+    TYPE(MESH) :: Msh
+    TYPE(Cell) :: nCell
+    LOGICAL :: IsDelaun
+    INTEGER :: iCell, iVer,ipVer, jVer,jpVer, tVer
+    INTEGER :: i,j,n
+    LOGICAL, OPTIONAL :: Verb
 
-      IsDelaun = .TRUE.
+    IsDelaun = .TRUE.
 
-      DO n=1,Msh%Nb_Cell
-          nCell = Msh%Cells(n)
-          DO i=1,3
-          iCell = nCell%CNeigh(i)
-          iVer  = nCell%Sommets(mod(i  ,3)+1)
-          ipVer = nCell%Sommets(mod(i+1,3)+1)
-          IF(iCell .NE. 0) THEN
-              DO j =1,3
-                  jVer  = nCell%Sommets(mod(j  ,3)+1)
-                  jpVer = nCell%Sommets(mod(j+1,3)+1)
-                  IF((jVer == iVer .AND. jpVer == ipVer) .OR.  (jVer == ipVer .AND. jpVer == iVer) ) THEN
+    DO n=1,Msh%Nb_Cell
+        nCell = Msh%Cells(n)
+        DO i=1,3
+        iCell = nCell%CNeigh(i)
+        iVer  = nCell%Sommets(mod(i  ,3)+1)
+        ipVer = nCell%Sommets(mod(i+1,3)+1)
+        IF(iCell .NE. 0) THEN
+            DO j =1,3
+                jVer  = nCell%Sommets(mod(j  ,3)+1)
+                jpVer = nCell%Sommets(mod(j+1,3)+1)
+                IF((jVer == iVer .AND. jpVer == ipVer) .OR.  (jVer == ipVer .AND. jpVer == iVer) ) THEN
 
-                      tVer = nCell%Sommets(mod(j+2,3)+1)
-                      IsDelaun = .NOT. IsInCircum(nCell,Msh%Coord(tVer,:),Msh)
-                      IF(.NOT. IsDelaun) THEN 
-                      if (present(Verb)) then; if(Verb) then; 
-                        Print *,"This Mesh is NOT Delauney : ",IsDelaun
-                      end if;   end if  
-                      RETURN
-                      END IF
-                  END IF
+                    tVer = nCell%Sommets(mod(j+2,3)+1)
+                    IsDelaun = .NOT. IsInCircum(nCell,Msh%Coord(tVer,:),Msh)
+                    IF(.NOT. IsDelaun) THEN 
+                    if (present(Verb)) then; if(Verb) then; 
+                      Print *,"This Mesh is NOT Delauney : ",IsDelaun
+                    end if;   end if  
+                    RETURN
+                    END IF
+                END IF
 
-              END DO
-          END IF
-          END DO
-      END DO
+            END DO
+        END IF
+        END DO
+    END DO
 
 
-      if (present(Verb)) then; if(Verb) then; 
-        Print *,"This Mesh is Delauney : ",IsDelaun
-      end if;   end if  
+    if (present(Verb)) then; if(Verb) then; 
+      Print *,"This Mesh is Delauney : ",IsDelaun
+    end if;   end if  
 
-      Contains 
+    Contains 
 
   END SUBROUTINE IsDelauney
 
-  FUNCTION IsInCircum(nCell,Point,Msh)         ! Check if the vertex tVer is inside the circumcircle of the triangle nCell
-      IMPLICIT NONE
-      REAL(Prec), DIMENSION(2) :: Point
-      TYPE(Mesh), INTENT(IN) :: Msh
-      TYPE(Cell), INTENT(IN) :: nCell
-      REAL(prec), DIMENSION(2) :: c1,c2,c3
-      REAL(prec), DIMENSION(3) :: v1,v2,v3
-      LOGICAL :: IsInCircum
+  FUNCTION IsInCircum(nCell,Point,Msh)         
+    !----------------------------------------------------------- 
+    !   RETURN : LOGICAL
+    !   ENTRY  : Cell, 2-DIM Real, Mesh
+    !----------------------------------------------------------- 
+    !   Check if the vertex tVer is inside the circumcircle of the triangle nCell
+    !-----------------------------------------------------------
+    IMPLICIT NONE
+    REAL(Prec), DIMENSION(2) :: Point
+    TYPE(Mesh), INTENT(IN) :: Msh
+    TYPE(Cell), INTENT(IN) :: nCell
+    REAL(prec), DIMENSION(2) :: c1,c2,c3
+    REAL(prec), DIMENSION(3) :: v1,v2,v3
+    LOGICAL :: IsInCircum
 
-      c1 = Msh%Coord(nCell%Sommets(1),:)
-      c2 = Msh%Coord(nCell%Sommets(2),:)
-      c3 = Msh%Coord(nCell%Sommets(3),:)
+    c1 = Msh%Coord(nCell%Sommets(1),:)
+    c2 = Msh%Coord(nCell%Sommets(2),:)
+    c3 = Msh%Coord(nCell%Sommets(3),:)
 
-      v1(1:2) = c1-Point; v1(3) = (norm2(c1-Point))**2
-      v2(1:2) = c2-Point; v2(3) = (norm2(c2-Point))**2
-      v3(1:2) = c3-Point; v3(3) = (norm2(c3-Point))**2
+    v1(1:2) = c1-Point; v1(3) = (norm2(c1-Point))**2
+    v2(1:2) = c2-Point; v2(3) = (norm2(c2-Point))**2
+    v3(1:2) = c3-Point; v3(3) = (norm2(c3-Point))**2
 
-      IF(det(v1,v2,v3) >=0) THEN; IsInCircum = .TRUE.
-      ELSE ; IsInCircum = .FALSE.
-      END IF
+    IF(det(v1,v2,v3) >=0) THEN; IsInCircum = .TRUE.
+    ELSE ; IsInCircum = .FALSE.
+    END IF
 
   END FUNCTION IsInCircum
 
   ! ----------------------------------------------------------------
 
   FUNCTION Localise_Tri(Msh, Point,Verb)
-
+    ! ----------------------------------
+    ! RETURN : INTEGER
+    ! ENTRY  : Mesh, 2-Dim Real, LOGICAL
     ! ----------------------------------
     ! Rends l'indice du triangle dans lequel se trouve le Point
     ! La fonction n'affecte pas le maillage
@@ -186,6 +201,15 @@ CONTAINS
   END FUNCTION Localise_Tri
 
   SUBROUTINE Digging_a_hole(Msh,Point, cavity,Verb) ! diggy diggy hole
+    ! ----------------------------------
+    ! RETURN : NONE
+    ! ENTRY  : Mesh, 2-Dim Real, Int Array, LOGICAL
+    ! ----------------------------------
+    ! Fills cavity with all the indices of triangle whose circumcircle have point inside of them.
+    ! Will first search the triangle or edge where the point is
+    ! will then use a pile methode to check locally if a triangle's circumcircle is 'at fault'
+    ! ----------------------------------
+
     IMPLICIT NONE
     TYPE(Mesh),                       INTENT(IN) :: Msh
     REAL(prec), DIMENSION(2),         INTENT(IN) :: Point
@@ -256,6 +280,12 @@ CONTAINS
   END SUBROUTINE Digging_a_hole
 
   SUBROUTINE Deleting_cavity(Msh,Cavity)
+    ! ----------------------------------
+    ! RETURN : NONE
+    ! ENTRY  : Mesh, INT array
+    ! ----------------------------------
+    ! Deletes all the cells in the cavity
+    ! ----------------------------------
     IMPLICIT NONE
     Type(Mesh), INTENT(INOUT) :: Msh
     INTEGER, DIMENSION(Msh%Nb_Cell), INTENT(IN) :: cavity
@@ -274,6 +304,14 @@ CONTAINS
   END SUBROUTINE Deleting_cavity
 
   SUBROUTINE boundary_hole(Msh, Cavity, boundary ,Verb)
+    ! ----------------------------------
+    ! RETURN : INT-array
+    ! ENTRY : Mesh, INT-array, LOGICAL
+    ! ----------------------------------
+    ! fills boundary with the edge of the cavity and the triangle on the other side of the boundary
+    ! works by adding all edges in the cavity 
+    ! then removing it if it has already been added
+    ! ----------------------------------
     IMPLICIT NONE
     Type(Mesh), INTENT(INOUT) :: Msh
     INTEGER, DIMENSION(Msh%Nb_Cell), INTENT(IN) :: cavity
@@ -365,6 +403,14 @@ CONTAINS
   END SUBROUTINE boundary_hole
 
   SUBROUTINE Starring_Point(Msh,cavity, boundary, Point,Verb)
+    ! ----------------------------------
+    ! RETURN : NONE
+    ! ENTRY  : Mesh, 2 INT array, 2-DIM Real, LOGICAL
+    ! ----------------------------------
+    ! stars the points to all edges of the boundary
+    ! sets the new triangles's index to the deleted ones 
+    ! until there is more to be added than ones deleted, it will then use new indices
+    ! ----------------------------------
     IMPLICIT NONE
 
     TYPE(Mesh),                         INTENT(INOUT) :: Msh
@@ -543,6 +589,13 @@ CONTAINS
   END SUBROUTINE Starring_Point
 
   SUBROUTINE Realloc_Point(Msh,Verb)
+    ! ----------------------------------
+    ! RETURN : NONE
+    ! ENTRY  : Mesh, Logical
+    ! ----------------------------------
+    ! Reallocate a mesh just enough to receive one starred points
+    ! (with the new edges and cells) 
+    ! ----------------------------------
     IMPLICIT NONE
     TYPE(Mesh) :: Msh, Msh_cpy
     TYPE(Cell) :: nCell
@@ -571,16 +624,17 @@ CONTAINS
   END SUBROUTINE Realloc_Point
 
   SUBROUTINE add_Point(Msh, Point, ALLOCATED,Verb)
+    ! ----------------------------------
+    ! RETURN : NONE
+    ! ENTRY  : Mesh, 2-Dim Real, 2 LOGICAL
     !---------------------------------------------
     ! Ajoute un point au maillage msh aux coordonnées données
     !
-    ! Certaines données (VNeigh,Edg,Bdr,..) ne sont pas encore mis à jour, 
-    ! il est conseiller de recalculer les voisins après une ou plusieurs itération de cette routine
-    ! il est cependant possible de réajouter un point sans avoir à recalculer les voisins.
-    !
-    ! Présuppose que le point n'a pas déjà été ajouté
-    ! Présuppose que le point à ajouté se trouve dans un triangle du maillage
+    ! Présuppose que le point n'a pas déjà été ajouté (pas de points superposé)
+    ! Présuppose que le point à ajouté se trouve dans un triangle (ou arête) du maillage
     ! Présuppose que le maillage est triangulaire
+    !
+    ! Si [ALLOCATED] alors ne va realloc que si l'espace vient à manquer, sinon realloc automatiquement
     !---------------------------------------------
 
     IMPLICIT NONE
@@ -636,6 +690,14 @@ CONTAINS
   END SUBROUTINE add_Point
 
   SUBROUTINE Starring_Edg(Msh,Cavity,Boundary, Edg,Verb)
+    ! ----------------------------------
+    ! RETURN : NONE
+    ! ENTRY  : Mesh, 2 INT-Array, 2-DIM INT, LOGICAL
+    ! ----------------------------------
+    ! TODO (?)
+    ! Completes a forced edge by filling the cavity it has created
+    ! Needs more work as the cavity might not be convex (in general o7 )
+    ! ----------------------------------
     IMPLICIT NONE
     TYPE(Mesh),                             INTENT(INOUT) :: Msh
     INTEGER, DIMENSION(sizeof_boundary),    INTENT(INOUT) :: cavity
@@ -673,6 +735,14 @@ CONTAINS
   END SUBROUTINE Starring_Edg
 
   SUBROUTINE add_Edge(Msh,Edg,Verb)
+    ! ----------------------------------
+    ! RETURN : NONE
+    ! ENTRY  : Mesh, 2-DIM INTEGER, LOGICAL
+    ! ----------------------------------
+    ! TODO (?)
+    ! Add an edge by creating a cavity and filling it
+    ! Needs more work as the cavity might not be convex (in general o7 )
+    ! ----------------------------------
     IMPLICIT NONE
     TYPE(Mesh), INTENT(INOUT) :: Msh
     INTEGER, DIMENSION(2), INTENT(IN) :: Edg
@@ -712,6 +782,14 @@ CONTAINS
   END SUBROUTINE add_Edge
 
   SUBROUTINE Edge_swap(Msh,iCell1,iCell2, Edg,check,Verb)
+    ! ----------------------------------
+    ! RETRUN : LOGICAL
+    ! ENTRY  : Mesh, 2 INTEGER, 2-DIM INTEGER, LOGICAL
+    ! ----------------------------------
+    ! Flips the edg (Edg) between the 2 triangles (iCell1,iCell2)
+    ! such that the previous two unconnected vertex in Cell1,Cell2 are now linked with a new edge
+    ! precious considerations have been made to insure all properties of neighbours are preserved by the flip
+    ! ----------------------------------
     IMPLICIT NONE
     TYPE(Mesh), INTENT(INOUT) :: Msh
     INTEGER, INTENT(IN) :: iCell1,iCell2
@@ -894,6 +972,13 @@ CONTAINS
   END SUBROUTINE Edge_swap
 
   SUBROUTINE Pipe_Creation(Msh,Edg,cavity,Verb)
+    ! ----------------------------------
+    ! RETURN : INT-Array
+    ! ENTRY  : Mesh, 2-DIM INT, LOGICAL
+    ! ----------------------------------
+    ! Creates the cavity made out of all edges that intersects Edg
+    ! The cavity is based on current indices of the edges and will be wrong if an edge is flipped or else
+    ! ----------------------------------
     TYPE(Mesh), INTENT(IN) :: Msh
     INTEGER, DIMENSION(2), INTENT(IN) :: Edg
     INTEGER, DIMENSION(Msh%Nb_Cell), INTENT(INOUT) :: cavity               !besoin de limiter la taille de ses listes 
@@ -1001,8 +1086,8 @@ CONTAINS
           ! If it intersects with the edge
           p1 = Msh%Coord(Edg(1),:); p2 = Msh%Coord(Edg(2),:)
           q1 = Msh%Coord(Ver1,:);   q2 = Msh%Coord(Ver2,:)
-          print *,p1,p2
-          print *,q1,q2
+          ! print *,p1,p2
+          ! print *,q1,q2
           IF( CheckIntersect(p1,p2,q1,q2) ) THEN 
             
             if (present(Verb)) then; if(Verb) then; 
@@ -1033,6 +1118,19 @@ CONTAINS
   END SUBROUTINE Pipe_Creation
 
   SUBROUTINE Force_Edge(Msh,Edg,Verb)
+    ! ----------------------------------
+    ! RETURN : NONE
+    ! ENTRY  : Mesh, 2-DIM INT, LOGICAL
+    ! ----------------------------------
+    ! Force an edge into the mesh
+    ! does so by finding all edges who intersects Edg and randomly flipping them
+    ! the random make it so it won't get stucked in a loop
+    ! every flipped edge will either not change the number of intersecting edges or removing one
+    ! thus every edge will get out of the way
+    !
+    ! there is no one configuration of the forced mesh as it is randomly made.
+    ! one might need to add a Delaunay garanty after without touching the forced edge to check
+    ! ----------------------------------
     IMPLICIT NONE
     TYPE(Mesh), INTENT (INOUT) :: Msh
     INTEGER, DIMENSION(2), INTENT(IN) :: Edg
@@ -1050,7 +1148,7 @@ CONTAINS
     REdg2 = Msh%Coord(Edg(2),:)
 
     !Creation du Pipe
-    Call Pipe_creation(Msh,Edg,cavity,Verb=.True.)
+    Call Pipe_creation(Msh,Edg,cavity,Verb=.False.)
 
     ALLOCATE(Pipe_edges(sizeof_cavity,2))
     Pipe_edges = Msh%Edg(cavity(1:sizeof_cavity),:)
@@ -1129,6 +1227,13 @@ CONTAINS
   END SUBROUTINE Force_Edge
 
   SUBROUTINE add_bdr(Edg, Msh, Verb)
+    ! ----------------------------------
+    ! RETURN : NONE
+    ! ENTRY  : 2-DIM INT, Mesh, LOGICAL
+    ! ----------------------------------
+    ! If Edg is already part of the mesh -> add it to the boundary
+    ! If it isn't force it and add it
+    ! ----------------------------------
       IMPLICIT NONE
       TYPE(Mesh), INTENT(INOUT) :: Msh
       INTEGER, DIMENSION(2), INTENT(IN) :: Edg
@@ -1142,9 +1247,9 @@ CONTAINS
 
       i_hsh = Hash_find(Edg(1),Edg(2),Msh)
       IF(i_hsh == 0) THEN
-        CALL Force_Edge(Msh,Edg,Verb=.true.)
+        CALL Force_Edge(Msh,Edg,Verb=.False.)
         i_hsh = Hash_find(Edg(1),Edg(2),Msh)
-        print *,'i_hsh',i_hsh, edg(:)
+        ! print *,'i_hsh',i_hsh, edg(:)
       ELSE
           IF(Msh%EIsOnbdr(i_hsh)) return
       END IF
@@ -1184,9 +1289,12 @@ CONTAINS
   END SUBROUTINE add_bdr
 
   SUBROUTINE Mesh_Creation(Msh,Msh_D,Verb)
+    ! ----------------------------------
+    ! RETURN : Mesh(Msh_D)
+    ! ENTRY  : Mesh(Msh), LOGICAL
     !--------------------------------------------
     !
-    ! prends un maillage et considère uniquement ses noeuds et ses bord
+    ! prends un maillage(Msh) et considère uniquement ses noeuds et ses bord
     ! Calcul le maillage de Delaunay défini par ses noeuds
     ! Puis impose le bord par Forceage (Flip) 
     ! Si le maillage possède d'autres propriété, elles sont ignorée
@@ -1282,8 +1390,8 @@ CONTAINS
     END DO
 
     CALL msh_neighbors_Tri(Msh_D)
-    CALL Write_vtk("carre_.vtk",Msh_D)
-    CALL WriteMesh("carre_.mesh",Msh_D)
+    ! CALL Write_vtk("carre_.vtk",Msh_D)
+    ! CALL WriteMesh("carre_.mesh",Msh_D)
 
 
 
@@ -1306,7 +1414,7 @@ CONTAINS
     DO i=1,Msh%Nb_EBdr
       Edg = Msh%Bdr(i,:)
       i_Edg_d = Hash_find(Edg(1)+4,Edg(2)+4, Msh_D)
-      CALL add_bdr(Edg+4,Msh_D,Verb=.True.)
+      CALL add_bdr(Edg+4,Msh_D,Verb=.False.)
     END DO
 
 
@@ -1320,36 +1428,36 @@ CONTAINS
     Color_suppr = 0
     Msh_D%Cells(:)%Cref = Msh_D%Cells(:)%color
 
-    CALL Write_vtk("carre_full.vtk",Msh_D)
-    Call WriteMesh("carre_full.mesh",Msh_D, Verb=.False.)
+    ! CALL Write_vtk("carre_full.vtk",Msh_D)
+    ! Call WriteMesh("carre_full.mesh",Msh_D, Verb=.False.)
 
     i = hash_find(1,2,Msh_D)
     i = Msh_D%LstObj(i,3)
     Color_suppr(1) = Msh_D%Cells(i)%Color
 
     ! Nécessaire si domaine non Convexe
-    ! IF(Nb_Color .GT. 2) THEN
-    !   Nb_suppr = 1
+    IF(Nb_Color .GT. 2) THEN
+      Nb_suppr = 1
 
-    !   DO i=1,Msh_D%Nb_EBdr;   
-    !     IF(Msh_d%EdgNeigh(i,2) .NE. 0) THEN
-    !     Cell_ = Msh_D%Cells(Msh_d%EdgNeigh(i,2))
-    !     IF(ALL(Color_suppr .NE. Cell_%Color)) THEN
+      DO i=1,Msh_D%Nb_EBdr;   
+        IF(Msh_d%EdgNeigh(i,2) .NE. 0) THEN
+        Cell_ = Msh_D%Cells(Msh_d%EdgNeigh(i,2))
+        IF(ALL(Color_suppr .NE. Cell_%Color)) THEN
 
-    !       IF(present(Verb)) then; if(Verb) then; 
-    !         print *,"deleting :", Cell_%Color
-    !       end if;   end if
-    !       Nb_suppr = Nb_Suppr +1
-    !       Color_suppr(Nb_Suppr) = Cell_%Color
-    !     END IF
-    !   END IF;      END DO
-    ! END IF
+          IF(present(Verb)) then; if(Verb) then; 
+            print *,"deleting :", Cell_%Color
+          end if;   end if
+          Nb_suppr = Nb_Suppr +1
+          Color_suppr(Nb_Suppr) = Cell_%Color
+        END IF
+      END IF;      END DO
+    END IF
 
     ! IF(Nb_Color .GT. 1) THEN ; 
     !   Color_suppr(1:Nb_Color-1) = [(i, i=1, Nb_Color-1)]
     ! END IF
 
-    ! Color_suppr(1:Nb_Color-1) = (/1,3/)
+    ! IF( ) Color_suppr(1:Nb_Color-1) = (/1,3/)
 
     IF(present(Verb)) then; if(Verb) then; 
       Write(*, '("There is ",i2," Connex Component")') Nb_Color
@@ -1406,6 +1514,14 @@ CONTAINS
   END SUBROUTINE Mesh_Creation
 
   SUBROUTINE Connex_Comp(Msh,Verb)
+    ! ----------------------------------
+    ! RETURN : NONE
+    ! ENTRY  : Mesh, LOGICAL
+    ! ----------------------------------
+    ! 'color' the mesh so that all cells are painted the same color if they are all part of the same connex_comp
+    ! A component is connex iff there is no boundary separating it from itself
+    ! A mesh is always connex. If the only boundary is on the outside the mesh will be painted as one color
+    ! ----------------------------------
     IMPLICIT NONE
     TYPE(Mesh), INTENT(INOUT) :: Msh
     LOGICAL, INTENT(IN), OPTIONAL :: Verb
@@ -1482,6 +1598,15 @@ CONTAINS
   END SUBROUTINE Connex_Comp
 
   FUNCTION valid_edge(Msh,Cell_,i_edg)
+    ! ----------------------------------
+    ! RETURN : LOGICAL
+    ! ENTRY  : Mesh, Cell, Integer
+    ! ----------------------------------
+    ! Check if the edge(i_edg) of Cell_ is 'valid' as 
+    ! it isn't neigbouring the void
+    ! it isn't a boundary
+    ! it's neighbor is not already colored
+    ! ----------------------------------
     IMPLICIT NONE
     TYPE(Mesh), INTENT(IN) :: Msh
     TYPE(Cell), INTENT(IN) :: Cell_
@@ -1524,6 +1649,15 @@ CONTAINS
   ! ====================================================================
 
   SUBROUTINE Lloyd(Msh,Msh_new, Msh_P,Verb)
+    ! ----------------------------------
+    ! RETURN : Mesh(Msh_New)
+    ! ENTRY  : 2 Mesh(Msh, Msh_P), LOGICAL
+    ! ----------------------------------
+    ! Takes in two mesh : one polygonal( Voronoi, Msh ) and one triangular (Primal, Msh_P)
+    ! Calculates the centroid of Msh
+    ! Places the new mesh's cell's seed at the centroids of Msh and creates a triangular mesh based on that 
+    ! It then calculates the Voronoi of this mesh
+    ! ----------------------------------
     IMPLICIT NONE
     TYPE(Mesh), INTENT(IN) :: Msh, Msh_P
     TYPE(Mesh), INTENT(OUT)::Msh_New

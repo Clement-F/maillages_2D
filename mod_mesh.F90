@@ -8,7 +8,10 @@ MODULE mod_mesh
 
 
     SUBROUTINE ReadMesh(namefile, Msh,Verb)
-        ! ----------------------------------------------------------------!
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Char, Mesh, Logical
+        !----------------------------------------------------------- 
         !  READ MESH FROM .MESH FILE
         !  Msh%max_neigh_Cell = 3 (triangles)
         !  besoin de fixé Msh%max_neigh_Cell avant l'appel de cette fonction
@@ -137,7 +140,10 @@ MODULE mod_mesh
     END SUBROUTINE ReadMesh
 
     SUBROUTINE Readvtk(namefile,Msh,Verb)
-        ! ----------------------------------------------------------------!
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Char, Mesh, Logical
+        !----------------------------------------------------------- 
         !  READ MESH FROM .VTK FILE en format ASCII, POLYDATA
         !  Msh%max_neigh_Cell = 3 (triangles)
         !  besoin de fixé Msh%max_neigh_Cell avant l'appel de cette fonction
@@ -235,6 +241,13 @@ MODULE mod_mesh
     END SUBROUTINE Readvtk
 
     SUBROUTINE ReadMsh(namefile,Msh,Verb)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Char,Mesh, Logical
+        !----------------------------------------------------------- 
+        !   Reads namefile.msh 
+        !   might handle a quad mesh (need testing)
+        !----------------------------------------------------------- 
 
         IMPLICIT NONE
         CHARACTER(LEN=*), INTENT(IN) :: namefile
@@ -300,7 +313,6 @@ MODULE mod_mesh
         !! Mesh nodes and number of neighboring cells of the node !!
         DO n=1,Msh%Nb_Cell
             READ(11,*) temp(1:8)
-            print *, temp(1:8)
 
             BACKSPACE(11, IOSTAT=ios_back)
             IF (ios_back /= 0) THEN
@@ -337,6 +349,13 @@ MODULE mod_mesh
     END SUBROUTINE ReadMsh
 
     SUBROUTINE WriteMesh(namefile, Msh,Verb)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Char, Mesh, Logical
+        !----------------------------------------------------------- 
+        !   Writes namefile.mesh
+        !   only writes triangular mesh
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         CHARACTER(LEN=*), INTENT(IN) :: namefile
         TYPE(MESH), INTENT(IN) :: Msh
@@ -458,6 +477,15 @@ MODULE mod_mesh
     END SUBROUTINE Write_vtk
 
     SUBROUTINE msh_neighbors_Tri(Msh,Verb)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh, Logical
+        !----------------------------------------------------------- 
+        !   Add all the neighbors properties to the mesh
+        !   Only works for triangular mesh
+        !   works based on a hash table
+        !   a boundary is classified as such if it neighbours nothing on one side
+        !----------------------------------------------------------- 
 
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
@@ -497,7 +525,6 @@ MODULE mod_mesh
 
         DO i = 1, Msh%Nb_Cell;   
             iTri = Msh%Cells(i)
-            print *,iTri%index
             DO iEdg = 1, 3
 
                 iVer1 = iTri%Sommets(tri2edg(iEdg,1))
@@ -614,6 +641,16 @@ MODULE mod_mesh
     END SUBROUTINE msh_neighbors_Tri
 
     SUBROUTINE msh_neighbors(Msh,Verb)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh, Logical
+        !----------------------------------------------------------- 
+        !   Add all the neighbors properties to the mesh
+        !   Works for polygonal mesh but might handle a triangular mesh slower than its counterparts
+        !   works based on a hash table
+        !   a boundary is classified as such if it neighbours nothing on one side
+        !   Some neighbours properties might not be conserved for a triangular mesh
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
         LOGICAL, INTENT(IN), OPTIONAL :: Verb
@@ -775,6 +812,14 @@ MODULE mod_mesh
     END SUBROUTINE msh_neighbors
 
     SUBROUTINE OUTMESH(Msh)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh
+        !----------------------------------------------------------- 
+        !   Gives in order
+        !   The list of Vertex if it is on the boundary, the cells it belongs to etc..
+        !   THe list of cells, if it is on the boundayr, the vertex it's made of etc..
+        !----------------------------------------------------------- 
         IMPLICIT NONE
 
         TYPE(MESH) :: Msh
@@ -804,6 +849,15 @@ MODULE mod_mesh
     END SUBROUTINE
 
     SUBROUTINE Voronoi(Msh_P,Msh,Verb)
+        !----------------------------------------------------------- 
+        !   RETURN : Mesh(Msh)
+        !   ENTRY  : Mesh(Msh_P), Logical
+        !----------------------------------------------------------- 
+        !   Writes the Voronoi dual to Msh_P (primal)
+        !   might reorder the cell's vertex (gift_wrapping)
+        !   All boundary vertex are also seed to the new mesh
+        !   All midpoints of boundary edges are points of the new mesh
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         Type(MESH), INTENT(IN)  :: Msh_P
         TYPE(MESH), INTENT(OUT) :: Msh
@@ -968,6 +1022,15 @@ MODULE mod_mesh
     END SUBROUTINE
 
     SUBROUTINE Gift_Wrapping(nCell,Msh)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Cell, Mesh
+        !----------------------------------------------------------- 
+        !   Returns The convex set based on the Cell's vertex
+        !   If the Cell was already convex it won't change it
+        !   Changes the order of the vertex if it wasn't
+        !   If a point is inside the convex set, it gets ignored /!\
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
         TYPE(Cell), INTENT(INOUT) :: nCell
@@ -1058,6 +1121,14 @@ MODULE mod_mesh
     END SUBROUTINE Gift_Wrapping
 
     SUBROUTINE Correct_Mesh(Msh)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh
+        !----------------------------------------------------------- 
+        !   TODO 
+        !   Cleaning up the mesh of 'bad' properties
+        !   Overlapping cells/ Overlapping center/ Crossing edges ...
+        !----------------------------------------------------------- 
         IMPLICIT NONE
 
         TYPE(MESH), INTENT(INOUT) :: Msh
@@ -1091,6 +1162,12 @@ MODULE mod_mesh
     END SUBROUTINE Correct_Mesh
 
     SUBROUTINE Normal_Correction_OnBdr(Msh,Verb)
+        !----------------------------------------------------------- 
+        !   RETURN : NONE
+        !   ENTRY  : Mesh, Logical
+        !----------------------------------------------------------- 
+        !   changes the boundary edges to have all normal components of the edges look in the same direction
+        !----------------------------------------------------------- 
         IMPLICIT NONE
         TYPE(Mesh), INTENT(INOUT) :: Msh
         LOGICAL, INTENT(IN), OPTIONAL :: Verb
