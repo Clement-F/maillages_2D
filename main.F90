@@ -12,22 +12,22 @@ Program main
 
     print *, "Reading mesh file..."
     ! CALL ReadMesh("Meshes/nacaAdap.mesh",Msh)
-    CALL READMsh("Meshes/refined_square_3.msh",Msh)
+    CALL ReadMsh("Meshes/half_cyl_12.msh",Msh)
     print *, "Mesh file read successfully."
  
     CALL WriteMesh("carre_primal.mesh",Msh, Verb=.False.)
 
-    CALL Voronoi(Msh, Msh_Vor,Bdr_Cell=.TRUE.,Verb=.FALSE.)
+    CALL Voronoi(Msh, Msh_Vor,Bdr_Cell=.TRUE.,Verb=.True.)
 
     CALL Write_vtk("carre_comp.vtk",Msh_Vor)
 
     DO i =1,1001
         print *, "Lloyd iteration ", i
-        CALL Lloyd(Msh_Vor, Msh_Ll,Msh, Verb=.FALSE.)
+        CALL Lloyd(Msh_Vor, Msh_Ll,Msh, Verb=.True.)
         CALL DEALLOCATE_Mesh(Msh_Vor)
         CALL COPY_Mesh(Msh_Ll,Msh_Vor)
         Write(frmt,'(A,I3,A)') "carre_out_",i,".vtk"
-        IF(mod(i,100)==0 )CALL Write_vtk(frmt,Msh_Ll)
+        IF(mod(i,100)==0 .OR. i .LE.5 )CALL Write_vtk(frmt,Msh_Ll)
         ! IF(i .LT. 5)CALL DEALLOCATE_Mesh(Msh_Ll)
     END DO
 

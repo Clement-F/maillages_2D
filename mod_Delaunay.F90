@@ -1439,12 +1439,13 @@ CONTAINS
     CALL Connex_Comp(Msh_D,Verb=verb)
 
     Nb_color = maxval(Msh_D%Cells%Color)
+    print *,Nb_Color
     ALLOCATE(Color_suppr(Nb_Color- 1))
     Color_suppr = 0
     Msh_D%Cells(:)%Cref = Msh_D%Cells(:)%color
 
-    ! CALL Write_vtk("carre_full.vtk",Msh_D)
-    ! Call WriteMesh("carre_full.mesh",Msh_D, Verb=verb)
+    CALL Write_vtk("carre_full.vtk",Msh_D)
+    Call WriteMesh("carre_full.mesh",Msh_D, Verb=verb)
 
     i = hash_find(1,2,Msh_D)
     i = Msh_D%LstObj(i,3)
