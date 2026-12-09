@@ -5,9 +5,11 @@ uniformiser les notations
 -Mesh
 Fusioner deux cellules (s'assurer de la préservation de l'information )
 Maillage correction -> Voir +détail sur Geomphysical
+Optimisation code Voronoi Brd_Cell
 
 -Lloyd : 
 MAJ du calcul des Centroides
+Check Boundary deleting cells
 
 Litt
 Voir quad sur polygone

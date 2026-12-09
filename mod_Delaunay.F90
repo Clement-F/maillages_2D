@@ -48,7 +48,7 @@ CONTAINS
                     tVer = nCell%Sommets(mod(j+2,3)+1)
                     IsDelaun = .NOT. IsInCircum(nCell,Msh%Coord(tVer,:),Msh)
                     IF(.NOT. IsDelaun) THEN 
-                    if (present(Verb)) then; if(Verb) then; 
+                    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
                       Print *,"This Mesh is NOT Delauney : ",IsDelaun
                     end if;   end if  
                     RETURN
@@ -61,7 +61,7 @@ CONTAINS
     END DO
 
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       Print *,"This Mesh is Delauney : ",IsDelaun
     end if;   end if  
 
@@ -138,7 +138,7 @@ CONTAINS
       ! traitement des boucles ou des maillages non connexes
 
       DO WHILE(Mrk(iTri) == Mrk(0) +1 .OR. iTri == 0)
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
             print *,"skip",iTri
         end if;   end if  
         iTri = edge_case
@@ -148,7 +148,7 @@ CONTAINS
       Tri = Msh%Cells(iTri)
       IF(iTri .NE. 0) THEN 
 
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           CALL Out_Cell(Tri)
           print *,Mrk(Tri%CNeigh)
         end if;   end if  
@@ -164,7 +164,7 @@ CONTAINS
         IF(abs(Coord_bary(3)) .LT. eps0 .AND. (Coord_bary(1) .GT. 0._prec .AND. Coord_bary(2) .GT. 0._prec)) THEN; Compass_check= .true.; onEdg = .true.; eTri = Tri%CNeigh(3); ENDIF
 
 
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           print *, Coord_bary
           print *, Coord_bary .LT. -eps0
         end if;   end if  
@@ -177,18 +177,18 @@ CONTAINS
 
         if(iTri == 0 .AND. Mrk(iTri) == Mrk(0)+1) THEN; edge_case = edge_case + 1; iTri = edge_case; END IF
         
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           print *,"Itri",iTri
         end if;   end if  
       END IF
 
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           print *,"a ",iTri
         end if;   end if  
     END DO
 
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *, "found in :", iTri
     end if;   end if 
 
@@ -236,7 +236,7 @@ CONTAINS
     if(Loc_Tri(3) ==1) THEN;  pile(2) = Loc_Tri(4); sizeof_pile = sizeof_pile +1; END IF
 
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,Point
       print *, Loc_Tri
     end if;   end if 
@@ -269,7 +269,7 @@ CONTAINS
 
       END DO
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,'size of cavity', Sizeof_Cavity
       print *,cavity(1:Sizeof_Cavity)
     end if;   end if 
@@ -327,7 +327,7 @@ CONTAINS
 
     DO i=1,Sizeof_Cavity
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *, 'boundary size', sizeof_boundary
       end if;   end if 
       DO j=1,3
@@ -336,14 +336,14 @@ CONTAINS
         iVer2 = Cell_%Sommets(Tri2Edg(j,2))
         IsOnBdr = .False.
 
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
             print *, iVer1,iVer2, Cell_%index
         end if;   end if 
 
         ! on regarde si elle a déjà été ajouté à la liste frontière
         Do k=1,sizeof_boundary
 
-          if (present(Verb)) then; if(Verb) then; 
+          if (present(Verb)) then; if(Verb .AND. Verbose) then; 
             print *, 'test against ', boundary(k,:)
           end if;   end if 
 
@@ -355,7 +355,7 @@ CONTAINS
             boundary(k,2) = boundary(sizeof_boundary,2)
             boundary(k,3) = boundary(sizeof_boundary,3)
 
-            if (present(Verb)) then; if(Verb) then; 
+            if (present(Verb)) then; if(Verb .AND. Verbose) then; 
               print *,"removed", boundary(sizeof_boundary,:)
             end if;   end if 
 
@@ -371,7 +371,7 @@ CONTAINS
         boundary(sizeof_boundary,2)=iVer2;
         boundary(sizeof_boundary,3)=Cell_%CNeigh(j);
 
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           print *,'Cell :', Cell_%index,' : ', Cell_%CNeigh(:)
           print *,"added", boundary(sizeof_boundary,:)
         end if;   end if 
@@ -381,7 +381,7 @@ CONTAINS
     END DO
 
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       Do i=1,sizeof_Boundary
         print *, i,"e bdry", boundary(i,:)
       END DO
@@ -427,7 +427,7 @@ CONTAINS
     INTEGER :: i,j,k,n
 
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"---------------------------------"
       print *,'         starring                '
       print *,"---------------------------------"
@@ -439,7 +439,7 @@ CONTAINS
     DO While (i .LT. sizeof_boundary)
       i = i +1
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *, boundary(i,1:2)
       end if;   end if 
       
@@ -449,12 +449,12 @@ CONTAINS
 
       ! toutes les arrêtes (qui existent) dont le triangle généré n'est pas dégénéré
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,Ver1,Ver2 
       end if;   end if
 
       DO while( ((boundary(i,1)==0 .OR. boundary(i,2)==0) .AND.  i<sizeof_boundary) .OR. abs(Signed_Surface(Ver1,Ver2,Point)) <eps0)
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           print *,"skip",i
         end if;   end if
         i =i + 1;
@@ -470,7 +470,7 @@ CONTAINS
       if(sizeof_cavity>0) THEN; iTri_add = cavity(sizeof_cavity);
       else ; iTri_add =Msh%Nb_Cell +1; cavity(i)= iTri_add; END IF
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *, "index to add",iTri_add, 'with vertexes :', iVer1,iVer2
       end if;   end if
 
@@ -504,7 +504,7 @@ CONTAINS
       ! linking the edge of the cavity to the outside
       iTri_bdry = boundary(i,3);  ! triangle de l'autre côté de la barrière voisin à Tri
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,"bdry", iTri_Bdry
       end if;   end if
 
@@ -516,7 +516,7 @@ CONTAINS
         jVer2 = Tri_bdry%Sommets(Tri2Edg(j,2))
         if((iVer1==jVer1 .AND. iVer2 == jVer2) .OR. (iVer2 == jVer1 .AND. iVer1 == jVer2)) THEN
 
-          if (present(Verb)) then; if(Verb) then; 
+          if (present(Verb)) then; if(Verb .AND. Verbose) then; 
             print *,'bbbb',boundary(i,:)
           end if;   end if
 
@@ -531,7 +531,7 @@ CONTAINS
       Msh%Cells(iTri_add) = Tri
     END DO
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"size of boundary :",sizeof_boundary
     end if;   end if
     
@@ -550,7 +550,7 @@ CONTAINS
         IF(jTri .NE. 0) THEN 
         Tri2 = Msh%Cells(jTri)
 
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           print *, Msh%Nb_Ver
         end if;   end if
 
@@ -559,7 +559,7 @@ CONTAINS
 
         IF(iTri .NE. jTri) THEN 
 
-          if (present(Verb)) then; if(Verb) then; 
+          if (present(Verb)) then; if(Verb .AND. Verbose) then; 
             print *,'------------',  iTri, jTri,'--------------'
             print *, iVer1,iVer2
             print *, jVer1,jVer2
@@ -580,7 +580,7 @@ CONTAINS
       Msh%Cells(iTri) = Tri
       END IF
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,"updated", iTri
         print *,Tri%index," sommest :", Tri%Sommets
       end if;   end if
@@ -615,7 +615,7 @@ CONTAINS
     Msh%Nb_Ver  = Nb_Ver
     Msh%Nb_Edg  = Nb_Edg
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *, 'realloc cells to', NbCellMax
       print *, Msh%Nb_Cell, Sizeof_cavity
     end if;   end if
@@ -654,7 +654,7 @@ CONTAINS
     boundary = 0
     CALL Boundary_hole(Msh, Cavity, boundary ) 
     
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"sizes :", sizeof_Cavity, sizeof_Boundary
       print *,"cavity :", Cavity(1:sizeof_Cavity)
       print *,"boundary:",boundary(1:sizeof_Boundary,3)
@@ -761,7 +761,7 @@ CONTAINS
     boundary = 0
     CALL Boundary_hole(Msh, Cavity, boundary ) 
     
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"sizes :", sizeof_Cavity, sizeof_Boundary
       print *,"cavity :", Cavity(1:sizeof_Cavity)
       print *,"boundary:",boundary(1:sizeof_Boundary,3)
@@ -861,7 +861,7 @@ CONTAINS
       ! Map 1st Cell
       i_edg = hash_find(nCell1%Sommets(mod(i,3)+1), nCell1%Sommets(mod(i+1,3)+1), Msh)
         
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,"edg1",i_edg
         print *, Msh%Edg(i_edg,:)
       end if;   end if
@@ -895,7 +895,7 @@ CONTAINS
       ! Map 2nd Cell
       i_edg = hash_find(nCell2%Sommets(mod(i,3)+1), nCell2%Sommets(mod(i+1,3)+1), Msh)
       
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,"edg2",i_edg
         print *, Msh%Edg(i_edg,:)
       end if;   end if
@@ -930,7 +930,7 @@ CONTAINS
 
     ! Update Ver2Cell
     ! Edg deletion
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,Msh%Ver2Cell(Edg(1),1:Msh%NbNeigh(Edg(1)))
       print *,Msh%Ver2Cell(Edg(2),1:Msh%NbNeigh(Edg(2)))
     end if;   end if
@@ -993,7 +993,7 @@ CONTAINS
     INTEGER :: k,n,i, iCell, sizeof_pile, jCell
 
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"Creating a pipe between", Edg(1), Edg(2)
     end if;   end if
 
@@ -1006,7 +1006,7 @@ CONTAINS
 
     DO i=1,Msh%NbNeigh(Ver1)
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,Ver1,i
       end if;   end if
       
@@ -1040,7 +1040,7 @@ CONTAINS
     !   END IF
     ! END IF
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,"sizeof pile :", sizeof_pile
         print *,"pile :", pile(1:sizeof_pile,1)
       end if;   end if
@@ -1057,7 +1057,7 @@ CONTAINS
     DO WHILE(sizeof_pile .GT. 0)
       ! add the element to the cavity and remove it from the pile
       iCell = pile(sizeof_pile,1);   sizeof_pile   = sizeof_pile -1
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,"------------------",iCell,"---------------------"
       end if;   end if
       sizeof_cavity = sizeof_cavity +1
@@ -1076,12 +1076,12 @@ CONTAINS
         Do k=1,sizeof_cavity; IF(cavity(k) == Hash_find(Ver1,Ver2,Msh)) THEN; IsInCavity = .True.;  Exit; END IF; END DO;
         Do k=1,sizeof_pile;   IF(pile(k,1) == jCell) THEN; IsInPile = .True.;    Exit; END IF; END DO;
 
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           print *,Ver1,Ver2
         end if;   end if
 
         IF(.NOT. IsInCavity .AND. (.NOT. IsInPile .AND. jCell .NE. 0 ))THEN
-          if (present(Verb)) then; if(Verb) then; 
+          if (present(Verb)) then; if(Verb .AND. Verbose) then; 
             print *,"new candidate ",Ver1,Ver2
           end if;   end if
           ! If it intersects with the edge
@@ -1091,7 +1091,7 @@ CONTAINS
           ! print *,q1,q2
           IF( CheckIntersect(p1,p2,q1,q2) ) THEN 
             
-            if (present(Verb)) then; if(Verb) then; 
+            if (present(Verb)) then; if(Verb .AND. Verbose) then; 
               print *,Ver1,Ver2, ": intersects "
             end if;   end if
 
@@ -1103,7 +1103,7 @@ CONTAINS
 
       END DO
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,'size of pile', Sizeof_pile
       print *,pile(1:Sizeof_pile,1)
       print *,pile(1:Sizeof_pile,2)
@@ -1154,7 +1154,7 @@ CONTAINS
     ALLOCATE(Pipe_edges(sizeof_cavity,2))
     Pipe_edges = Msh%Edg(cavity(1:sizeof_cavity),:)
 
-    if (present(Verb)) then; if(Verb) then; 
+    if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *, "Forcing Edge :",Edg
     end if;   end if
 
@@ -1162,7 +1162,7 @@ CONTAINS
     perceuse = .TRUE.; i=1
     DO WHILE(sizeof_cavity .GT. 0)
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,'----------------- Force Edge',i,'  -----------------------------'
         print *,'size of cavity1', Sizeof_Cavity
         print *,Pipe_edges(1:Sizeof_Cavity,1)
@@ -1173,7 +1173,7 @@ CONTAINS
 
       to_swap = Floor(random * REAL(sizeof_cavity,prec)) +1
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,to_swap,":",Pipe_edges(to_swap,:)
       end if;   end if
 
@@ -1187,13 +1187,13 @@ CONTAINS
       iEdg = Common_edge(Msh%Cells(Tri1),Msh%Cells(Tri2))
       Edg_ = Msh%Edg(iEdg,:)
       
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,"possible Edg : ", Edg_
       end if;   end if
 
       r1 = Msh%Coord(Edg_(1),:); r2= Msh%Coord(Edg_(2),:)
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,'size of cavity1', Sizeof_Cavity
         print *,Pipe_edges(1:Sizeof_Cavity,1)
         print *,Pipe_edges(1:Sizeof_Cavity,2)
@@ -1201,7 +1201,7 @@ CONTAINS
       
       IF(.NOT. CheckIntersect(REdg1,REdg2, r1,r2 )) THEN
 
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           print *,"removed"
         end if;   end if
         
@@ -1209,14 +1209,14 @@ CONTAINS
         sizeof_cavity = sizeof_cavity -1
       ELSE 
 
-        if (present(Verb)) then; if(Verb) then; 
+        if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           print *,"stayed"
         end if;   end if
 
         Pipe_edges(to_swap,:) = Edg_
       END IF
 
-      if (present(Verb)) then; if(Verb) then; 
+      if (present(Verb)) then; if(Verb .AND. Verbose) then; 
         print *,'size of cavity1', Sizeof_Cavity
         print *,Pipe_edges(1:Sizeof_Cavity,1)
         print *,Pipe_edges(1:Sizeof_Cavity,2)
@@ -1270,7 +1270,7 @@ CONTAINS
 
         iCell = Msh%EdgNeigh(i_hsh,1); 
 
-        ! if (present(Verb).AND. Msh%EdgNeigh(i_hsh,2) .NE. 0) then; if(Verb) then; 
+        ! if (present(Verb).AND. Msh%EdgNeigh(i_hsh,2) .NE. 0) then; if(Verb .AND. Verbose) then; 
         !   print *,"error, ADD_Bdr, boundary not on the edge", Edg
         ! end if;   end if
 
@@ -1324,7 +1324,7 @@ CONTAINS
  
     ! CALL WriteMesh("skelette.mesh",Msh, Verb=verb)
 
-    IF(present(Verb)) then; if(Verb) then; 
+    IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"----------------------------- Creating New Mesh -------------------"
     end if;   end if
 
@@ -1351,7 +1351,7 @@ CONTAINS
     Msh_D%Coord(3,:) = (/Msh_D%x_fin +epsi, Msh_D%y_deb -epsi /)
     Msh_D%Coord(4,:) = (/Msh_D%x_fin +epsi, Msh_D%y_fin +epsi /)
 
-    IF(present(Verb)) then; if(Verb) then; 
+    IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *, Msh_d%x_deb, Msh_d%y_deb
       print *, Msh_d%x_fin, Msh_d%y_fin
     end if;   end if
@@ -1375,7 +1375,7 @@ CONTAINS
     Msh_D%NbNeigh = 0
 
     ! Ajoute tout les points du bord
-    IF(present(Verb)) then; if(Verb) then; 
+    IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"Nb Ver :", Msh_D%Nb_Ver
     end if;   end if
     
@@ -1383,7 +1383,7 @@ CONTAINS
 
     DO i=1,Msh%Nb_Ver
       Point = Msh%Coord(i,:)
-      IF(present(Verb).AND. (mod(i,100) ==0)) then; if(Verb) then; 
+      IF(present(Verb).AND. (mod(i,100) ==0)) then; if(Verb .AND. Verbose) then; 
         write(*,fmt='("======================= adding ",i5,"e Point ", f8.3,f8.3," =================")') i, Msh%Coord(i,:)
       end if;   end if
 
@@ -1391,7 +1391,7 @@ CONTAINS
     END DO
 
     CALL msh_neighbors_Tri(Msh_D)
-    CALL Write_vtk("carre_.vtk",Msh_D)
+    ! CALL Write_vtk("carre_.vtk",Msh_D)
     ! CALL WriteMesh("carre_.mesh",Msh_D)
 
 
@@ -1401,7 +1401,7 @@ CONTAINS
     ! Enforce boundary
     ! inside edges are now also boundary 
 
-    IF(present(Verb)) then; if(Verb) then; 
+    IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"adding boundaries"
       print *,"Size of boundary edges :", Msh%Nb_EBdr
     end if;   end if
@@ -1439,7 +1439,7 @@ CONTAINS
     CALL Connex_Comp(Msh_D,Verb=verb)
 
     Nb_color = maxval(Msh_D%Cells%Color)
-    print *,Nb_Color
+    ! print *,Nb_Color
     ALLOCATE(Color_suppr(Nb_Color- 1))
     Color_suppr = 0
     Msh_D%Cells(:)%Cref = Msh_D%Cells(:)%color
@@ -1450,7 +1450,7 @@ CONTAINS
     i = hash_find(1,2,Msh_D)
     i = Msh_D%LstObj(i,3)
     Color_suppr(1) = Msh_D%Cells(i)%Color
-    print *, Color_suppr
+    ! print *, Color_suppr
 
     ! ! Nécessaire si domaine non Convexe
     ! IF(Nb_Color .GT. 2) THEN
@@ -1463,7 +1463,7 @@ CONTAINS
 
     !     IF(ALL(Color_suppr .NE. Cell_%Color)) THEN
 
-    !       IF(present(Verb)) then; if(Verb) then; 
+    !       IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
     !         print *,"deleting :", Cell_%Color
     !       end if;   end if
     !       Nb_suppr = Nb_Suppr +1
@@ -1476,9 +1476,9 @@ CONTAINS
     !   Color_suppr(1:Nb_Color-1) = [(i, i=1, Nb_Color-1)]
     ! END IF
 
-    ! IF( Nb_Color .GT. 2) Color_suppr(1:Nb_Color-1) = (/1,3/)
+    IF( Nb_Color .GT. 2) Color_suppr(1:Nb_Color-1) = (/2,3/)
 
-    IF(present(Verb)) then; if(Verb) then; 
+    IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       Write(*, '("There is ",i2," Connex Component")') Nb_Color
       print *, "deleting Color nb :",Color_suppr
       print *, "Number of Cell of that color :",Count(Msh_D%Cells(:)%Color == Color_suppr(1))
@@ -1523,7 +1523,7 @@ CONTAINS
     Call WriteMesh("carre_sparse.mesh",Msh_D, Verb=verb)
     CALL Write_vtk("carre_sparse.vtk",Msh_D)
 
-    IF(present(Verb)) then; if(Verb) then; 
+    IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *, Msh_D%Nb_Cell
     end if;   end if
 
@@ -1552,7 +1552,7 @@ CONTAINS
     INTEGER :: iCell, i_edg, n
     LOGICAL :: isvalid
 
-    IF(present(Verb)) then; if(Verb) then; 
+    IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"================== Coloring ====================="
     end if;   end if
 
@@ -1573,7 +1573,7 @@ CONTAINS
       ! loop on the rings of neighbors  
       DO WHILE(iCell .NE. 0 .AND. nbr_influence .GT. 0)
         n= n+1
-        ! IF(mod(n,100) == 0) THEN; IF(present(Verb)) THEN; IF(Verb) THEN; 
+        ! IF(mod(n,100) == 0) THEN; IF(present(Verb)) THEN; if(Verb .AND. Verbose) THEN; 
         !   Msh%Cells(:)%Cref = Msh%Cells(:)%color
         !   write(frmt,'("coloring_",i5,".mesh")') n
         !   CALL WriteMesh(frmt,Msh)
@@ -1693,19 +1693,19 @@ CONTAINS
 
     CALL Copy_Mesh(Msh,Msh_)
 
-    IF(present(Verb)) then; if(Verb) then; 
+    IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"calcul Barycenter"
     end if;   end if
     
     CALL Calc_Centroid(Msh_)
 
-    IF(present(Verb)) then; if(Verb) then; 
+    IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"Barycenter calculated"
     end if;   end if
     
     ! Def new Msh on Barycenter
-    CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = Msh_P%Nb_EBdr,Nb_VBdr= Msh_P%Nb_VBdr,max_neigh_Ver= Msh_P%max_neigh_Ver)
-    ! CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell + Msh_%Nb_Vbdr, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = Msh_P%Nb_EBdr,Nb_VBdr= Msh_P%Nb_VBdr,max_neigh_Ver= Msh_P%max_neigh_Ver)
+    ! CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = Msh_P%Nb_EBdr,Nb_VBdr= Msh_P%Nb_VBdr,max_neigh_Ver= Msh_P%max_neigh_Ver)
+    CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell + Msh_%Nb_Vbdr, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = Msh_P%Nb_EBdr,Nb_VBdr= Msh_P%Nb_VBdr,max_neigh_Ver= Msh_P%max_neigh_Ver)
 
     Do n =1,Msh_%Nb_Cell
       Msh_temp%Coord(n,:) = Msh_%Cells(n)%Barycenter(:)
@@ -1723,7 +1723,7 @@ CONTAINS
     Msh_temp%Bdr =    Msh_P%Bdr 
     Msh_temp%VBdr =   Msh_P%VBdr
 
-    IF(present(Verb)) then; if(Verb) then; 
+    IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"Nb_Ver :",Msh_temp%Nb_Ver
     end if;   end if
 

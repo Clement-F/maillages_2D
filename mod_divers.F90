@@ -263,7 +263,7 @@ CONTAINS
             iTri%BaryCenter(1) = Sum(Msh%Coord(iTri%Sommets(1:3),1)) / 3.0_prec
             iTri%BaryCenter(2) = Sum(Msh%Coord(iTri%Sommets(1:3),2)) / 3.0_prec
 
-            iTri%Center = iTri%CircumCenter
+            iTri%Center = iTri%BaryCenter
             ! iTri%Center = iTri%BaryCenter
 
             Msh%Cells(iTri%index) = iTri
@@ -305,24 +305,22 @@ CONTAINS
         !   RETURN : NONE
         !   ENTRY  : Mesh , LOGICAL           
         !-----------------------------------------------------------
-        !   add the cell's Barycenter to the mesh property
-        !   IF the mesh is triangular, Barycenter = (A+B+C)/Surf
+        !   add the cell's centroid to the mesh property
+        !   IF the mesh is triangular, centroid = (A+B+C)/Surf
         !-----------------------------------------------------------
         TYPE(MESH), INTENT(INOUT) :: Msh 
         TYPE(CELL) :: nCell
         INTEGER :: n,i 
-        INTEGER, DIMENSION(2) :: Bdr_Edg
-        REAL(prec), DIMENSION(2) :: A,B, dir, normal
+        REAL(prec), DIMENSION(2) :: A,B
         REAL(prec) :: surf_tri
         LOGICAL, INTENT(IN), OPTIONAL :: verb
 
         DO n=1,Msh%Nb_Cell
         nCell = Msh%Cells(n)
 
-            nCell%Barycenter = 0._prec
+        IF(.NOT. nCell%CIsOnBdr) THEN
+            nCell%BaryCenter = 0._prec
             nCell%Surface = 0._prec
-            ! print *,nCell%Sommets(:)
-            ! print *, msh%nb_ver
             DO i=1,nCell%NbSom
             A = Msh%Coord(nCell%Sommets(mod(i,   nCell%NbSom)+1),:)
             B = Msh%Coord(nCell%Sommets(mod(i+1, nCell%NbSom)+1),:)
@@ -331,29 +329,30 @@ CONTAINS
 
             nCell%Surface     = nCell%Surface  + Surf_tri
 
-            nCell%Barycenter(1) = nCell%Barycenter(1) + (A(1)+B(1))*surf_tri
-            nCell%Barycenter(2) = nCell%Barycenter(2) + (A(2)+B(2))*surf_tri
+            nCell%BaryCenter(1) = nCell%BaryCenter(1) + (A(1)+B(1))*surf_tri
+            nCell%BaryCenter(2) = nCell%BaryCenter(2) + (A(2)+B(2))*surf_tri
             END DO
-            nCell%Barycenter(:) = nCell%Barycenter(:)/(3*nCell%Surface + eps0)
+            nCell%BaryCenter(:) = nCell%BaryCenter(:)/(3*nCell%Surface + eps0)
+        ELSE 
+            nCell%BaryCenter = nCell%Center
+        END IF
 
-            ! IF( nCell%CIsOnBdr) THEN
-            !     Bdr_Edg= nCell%Cell2Edg(FINDLOC(nCell%Cneigh(:),0,DIM=1)) ! boundary not in the mesh
-                
-            !     dir = Msh%Coord(Bdr_Edg(2),:)-Msh%Coord(Bdr_Edg(1),:)
-            !     normal(1) = dir(2); normal(2) = -dir(1)
-            !     dir = nCell%barycenter -Msh%Coord(Bdr_Edg(1),:)
-            !     IF(det(normal, dir) .LT. eps0) THEN
-            !         nCell%Barycenter(:) =  (Msh%Coord(Bdr_Edg(1),:) +  Msh%Coord(Bdr_Edg(2),:)) /2._prec
-            !     END IF
-            ! END IF
-
-        if (present(Verb)) then; if(Verb) then;
-            print *,nCell%Barycenter
-        end if;   end if
+        ! print *,nCell%Centroid
 
         Msh%Cells(n) = nCell
         END DO
+
+        ! if (present(Verb)) then; if(Verb .AND. Verbose) then;
+        !     print *,nCell%Centroid
+        ! end if;   end if
+
+            
+        ! Msh%Cells(n) = nCell
+        ! END DO
+
+
     END SUBROUTINE Calc_Centroid
+
 
     FUNCTION Circumcenter(A, B, C)                                    
         !-----------------------------------------------------------
@@ -394,7 +393,7 @@ CONTAINS
         nCell%Sommets(loc_j) = iVer
 
 
-        if (present(Verb)) then; if(Verb) then;
+        if (present(Verb)) then; if(Verb .AND. Verbose) then;
             print *,"permute ",iVer,jVer,'in cell',nCell%index
             print *,nCell%Sommets(:)
         end if;   end if
@@ -473,7 +472,7 @@ CONTAINS
         j_hsh = Msh%Head(key)
 
         DO WHILE (j_hsh /= 0)
-            if (present(Verb)) then; if(Verb) then;
+            if (present(Verb)) then; if(Verb .AND. Verbose) then;
                 print *,"looping through hash list, j_hsh:", j_hsh
             end if;   end if
             
@@ -701,7 +700,7 @@ CONTAINS
         Common_Edg = iCell%Cell2Edg(FINDLOC(iCell%CNeigh(:), jCell%index, DIM=1))
         Ver_1 = Msh%LstObj(Common_Edg,1); Ver_2 = Msh%LstObj(Common_Edg,2)
 
-        if (present(Verb)) then; if(Verb) then;
+        if (present(Verb)) then; if(Verb .AND. Verbose) then;
             write(*,fmt='("Fusing cells", i3," with ",i3)') iCell%index, jCell%index
         end if;   end if
 
@@ -748,7 +747,7 @@ CONTAINS
             index_temp = mod(index_temp, iCell%NbSom)+1
             Ver_temp = iCell%Sommets( index_temp)
 
-            if (present(Verb)) then; if(Verb) then;
+            if (present(Verb)) then; if(Verb .AND. Verbose) then;
                 print *,"ver temp", Ver_temp
             end if;   end if
 
@@ -759,7 +758,7 @@ CONTAINS
             nCell%Cell2Edg(size_list)= iCell%Cell2Edg(index_temp)
         END DO
         
-        if (present(Verb)) then; if(Verb) then;
+        if (present(Verb)) then; if(Verb .AND. Verbose) then;
             print *, size_list,',',nCell%Sommets
         end if;   end if
 
@@ -881,7 +880,7 @@ CONTAINS
         INTEGER :: n
         LOGICAL, INTENT(IN), OPTIONAL :: verb
 
-        if (present(Verb)) then; if(Verb) then;
+        if (present(Verb)) then; if(Verb .AND. Verbose) then;
             print *,"before after       :",Msh%Nb_Cell,"Cells, ",Msh%Nb_Ver,"Vertex",Msh%Nb_Edg,"Edges"
             Print *,"Realloc mesh under :", Nb_Cell,"Cells, ",Nb_Ver,"Vertex", Nb_Edg,"Edges"
         END IF; ENDIF
@@ -1024,7 +1023,7 @@ CONTAINS
         Msh_Cpy%Edg = Msh%Edg;                      Msh_Cpy%EdgNeigh = Msh%EdgNeigh
 
 
-        if (present(Verb)) then; if(Verb) then;
+        if (present(Verb)) then; if(Verb .AND. Verbose) then;
             print *, Msh_Cpy%Nb_Edg
         end if;   end if  
 
@@ -1051,7 +1050,7 @@ CONTAINS
         LOGICAL, INTENT(IN), OPTIONAL :: Verb
         TYPE(Cell), DIMENSION(1:Nb_Cell) :: nCell
 
-        if (present(Verb)) THEN; IF(Verb) then
+        if (present(Verb)) THEN; if(Verb .AND. Verbose) then
             print*, "REALLOC_Cells: ", Msh%Nb_Cell,',',Nb_Cell
         end if; END IF
 
@@ -1080,7 +1079,7 @@ CONTAINS
         INTEGER, DIMENSION(1:Nb_Ver,1:Msh%max_neigh_Ver) :: Ver2Cell            ! Mailles auquel appartient chaque sommet 
         REAL(prec), DIMENSION(1:Nb_Ver,2) :: Coord           ! Coordonnées des sommets du maillage , de dimension (Nb_Ver0, 2)
 
-        if (present(Verb)) THEN; IF(Verb) then
+        if (present(Verb)) THEN; if(Verb .AND. Verbose) then
             print *, "REALLOC_Ver: ", Msh%Nb_Ver,',',Nb_Ver
         end if; END IF
 
@@ -1113,7 +1112,7 @@ CONTAINS
         INTEGER, DIMENSION(1:Nb_Edg,2) :: Edg                ! Ref des sommets
         INTEGER, DIMENSION(1:Nb_Edg,2) :: EdgNeigh               ! Nombre de vertex voisins de chaque sommet
 
-        if (present(Verb)) THEN; IF(Verb) then
+        if (present(Verb)) THEN; if(Verb .AND. Verbose) then
             print *, "REALLOC_Edg: ", Msh%Nb_Edg,',',Nb_Edg
         end if; END IF
 
@@ -1139,7 +1138,7 @@ CONTAINS
         INTEGER, DIMENSION(1:Msh%Nb_Ver,1:Neigh_Ver) :: Ver2Cell            ! Mailles auquel appartient chaque sommet
         INTEGER :: i
 
-        IF(present(Verb)) THEN; IF(Verb) then
+        IF(present(Verb)) THEN; if(Verb .AND. Verbose) then
             print *, "REALLOC_V2C: ", Msh%Nb_Ver,',',Neigh_ver
         end if; END IF
 
