@@ -661,7 +661,7 @@ CONTAINS
     end if;   end if
 
     IF(.NOT. PRESENT(ALLOCATED)) THEN
-      CALL Realloc_Point(Msh,Verb=.FALSE.)
+      CALL Realloc_Point(Msh,Verb=verb)
     ELSE 
       IF(ALLOCATED) THEN
       NbCellMax= Msh%Nb_Cell + sizeof_boundary
@@ -1041,6 +1041,7 @@ CONTAINS
     ! END IF
 
       if (present(Verb)) then; if(Verb) then; 
+        print *,"sizeof pile :", sizeof_pile
         print *,"pile :", pile(1:sizeof_pile,1)
       end if;   end if
 
@@ -1148,7 +1149,7 @@ CONTAINS
     REdg2 = Msh%Coord(Edg(2),:)
 
     !Creation du Pipe
-    Call Pipe_creation(Msh,Edg,cavity,Verb=.False.)
+    Call Pipe_creation(Msh,Edg,cavity,Verb=verb)
 
     ALLOCATE(Pipe_edges(sizeof_cavity,2))
     Pipe_edges = Msh%Edg(cavity(1:sizeof_cavity),:)
@@ -1247,7 +1248,7 @@ CONTAINS
 
       i_hsh = Hash_find(Edg(1),Edg(2),Msh)
       IF(i_hsh == 0) THEN
-        CALL Force_Edge(Msh,Edg,Verb=.False.)
+        CALL Force_Edge(Msh,Edg,Verb=verb)
         i_hsh = Hash_find(Edg(1),Edg(2),Msh)
         ! print *,'i_hsh',i_hsh, edg(:)
       ELSE
@@ -1307,10 +1308,10 @@ CONTAINS
 
     TYPE(Cell) :: Cell_, Cello
     REAL(prec) :: epsi
-    REAL(prec), DIMENSION(2) :: Point
+    REAL(prec), DIMENSION(2) :: Point, normal, dir
 
     INTEGER, DIMENSION(2) :: Edg
-    INTEGER :: iVer1,iVer2, i_Edg_d
+    INTEGER :: iVer1,iVer2, i_Edg_d, temp_cell
     INTEGER :: i,n, iBdr, node
     INTEGER :: Nb_Cellf,Nb_Edgf
     INTEGER, DIMENSION(:), ALLOCATABLE :: Color_suppr, Bdr, VBdr
@@ -1321,7 +1322,7 @@ CONTAINS
     INTEGER, DIMENSION(40) :: cavity
     INTEGER, DIMENSION(:,:), ALLOCATABLE :: boundary
  
-    ! CALL WriteMesh("skelette.mesh",Msh, Verb=.False.)
+    ! CALL WriteMesh("skelette.mesh",Msh, Verb=verb)
 
     IF(present(Verb)) then; if(Verb) then; 
       print *,"----------------------------- Creating New Mesh -------------------"
@@ -1390,7 +1391,7 @@ CONTAINS
     END DO
 
     CALL msh_neighbors_Tri(Msh_D)
-    ! CALL Write_vtk("carre_.vtk",Msh_D)
+    CALL Write_vtk("carre_.vtk",Msh_D)
     ! CALL WriteMesh("carre_.mesh",Msh_D)
 
 
@@ -1413,15 +1414,29 @@ CONTAINS
 
     DO i=1,Msh%Nb_EBdr
       Edg = Msh%Bdr(i,:)
-      i_Edg_d = Hash_find(Edg(1)+4,Edg(2)+4, Msh_D)
-      CALL add_bdr(Edg+4,Msh_D,Verb=.False.)
+      CALL add_bdr(Edg+4,Msh_D,Verb=verb)
+      i_Edg_d = Hash_find(Msh%Bdr(i,1)+4,Msh%Bdr(i,2)+4, Msh_D)
+
+      ! IF(Msh_D%EdgNeigh(i_edg_d,2) .NE. 0) THEN
+      !   dir = Msh_D%Coord(Msh%Bdr(i,2)+4,:)-Msh_D%Coord(Msh%Bdr(i,1)+4,:)
+      !   normal(1) = dir(2); normal(2) = -dir(1)
+      !   dir = Msh_D%Cells(Msh_D%EdgNeigh(i_edg_d,2))%Barycenter - Msh_D%Coord(Msh%Bdr(i,1)+4,:)
+      !   print *,  Msh_D%EdgNeigh(i_edg_d,:)
+
+      !   IF(det(normal, dir) .GT. eps0) THEN
+      !     temp_Cell = Msh_D%EdgNeigh(i_edg_d,1)
+      !     Msh_D%EdgNeigh(i_edg_d,1) = Msh_D%EdgNeigh(i_edg_d,2)
+      !     Msh_D%EdgNeigh(i_edg_d,2) = temp_Cell
+      !     print *,  Msh_D%EdgNeigh(i_edg_d,:)
+      !   END IF
+      ! END IF
     END DO
 
 
     ! CALL Normal_Correction_OnBdr(Msh_D)
     ! CALL msh_neighbors_Tri(Msh_D)
 
-    CALL Connex_Comp(Msh_D,Verb=.False.)
+    CALL Connex_Comp(Msh_D,Verb=verb)
 
     Nb_color = maxval(Msh_D%Cells%Color)
     ALLOCATE(Color_suppr(Nb_Color- 1))
@@ -1429,35 +1444,38 @@ CONTAINS
     Msh_D%Cells(:)%Cref = Msh_D%Cells(:)%color
 
     ! CALL Write_vtk("carre_full.vtk",Msh_D)
-    ! Call WriteMesh("carre_full.mesh",Msh_D, Verb=.False.)
+    ! Call WriteMesh("carre_full.mesh",Msh_D, Verb=verb)
 
     i = hash_find(1,2,Msh_D)
     i = Msh_D%LstObj(i,3)
     Color_suppr(1) = Msh_D%Cells(i)%Color
+    print *, Color_suppr
 
-    ! Nécessaire si domaine non Convexe
-    IF(Nb_Color .GT. 2) THEN
-      Nb_suppr = 1
+    ! ! Nécessaire si domaine non Convexe
+    ! IF(Nb_Color .GT. 2) THEN
+    !   Nb_suppr = 1
 
-      DO i=1,Msh_D%Nb_EBdr;   
-        IF(Msh_d%EdgNeigh(i,2) .NE. 0) THEN
-        Cell_ = Msh_D%Cells(Msh_d%EdgNeigh(i,2))
-        IF(ALL(Color_suppr .NE. Cell_%Color)) THEN
+    !   DO i=1,Msh_D%Nb_EBdr;   
+    !     i_Edg_d = Hash_find(Msh_d%Bdr(i,1), Msh_d%Bdr(i,2), Msh_D)
+    !     IF(Msh_d%Edg(i_Edg_d,1) == Msh_d%Bdr(i,1) .AND. Msh_d%EdgNeigh(i,2) .NE. 0) THEN
+    !     Cell_ = Msh_D%Cells(Msh_d%EdgNeigh(i,2))
 
-          IF(present(Verb)) then; if(Verb) then; 
-            print *,"deleting :", Cell_%Color
-          end if;   end if
-          Nb_suppr = Nb_Suppr +1
-          Color_suppr(Nb_Suppr) = Cell_%Color
-        END IF
-      END IF;      END DO
-    END IF
+    !     IF(ALL(Color_suppr .NE. Cell_%Color)) THEN
+
+    !       IF(present(Verb)) then; if(Verb) then; 
+    !         print *,"deleting :", Cell_%Color
+    !       end if;   end if
+    !       Nb_suppr = Nb_Suppr +1
+    !       Color_suppr(Nb_Suppr) = Cell_%Color
+    !     END IF
+    !   END IF;      END DO
+    ! END IF
 
     ! IF(Nb_Color .GT. 1) THEN ; 
     !   Color_suppr(1:Nb_Color-1) = [(i, i=1, Nb_Color-1)]
     ! END IF
 
-    ! IF( ) Color_suppr(1:Nb_Color-1) = (/1,3/)
+    ! IF( Nb_Color .GT. 2) Color_suppr(1:Nb_Color-1) = (/1,3/)
 
     IF(present(Verb)) then; if(Verb) then; 
       Write(*, '("There is ",i2," Connex Component")') Nb_Color
@@ -1466,9 +1484,10 @@ CONTAINS
     end if;   end if
 
     i = 1
-    DO WHILE(i .LT. Msh_D%Nb_Cell)
+    DO WHILE(i .LE. Msh_D%Nb_Cell)
       Cell_ = Msh_d%Cells(i)
       IF( ANY(Color_Suppr == Cell_%color)) THEN 
+        ! print *,"deleting ",i
         CALL Cell_Delete(i,Msh_D)
         i = i - 1
       END IF
@@ -1500,8 +1519,8 @@ CONTAINS
     CALL REALLOC_Mesh(Msh_D, Msh_D%Nb_Cell, Msh_D%Nb_Ver, Msh_D%Nb_Edg)
     CALL msh_neighbors_Tri(Msh_D)
 
-    ! Call WriteMesh("carre_sparse.mesh",Msh_D, Verb=.False.)
-    ! CALL Write_vtk("carre_sparse.vtk",Msh_D)
+    Call WriteMesh("carre_sparse.mesh",Msh_D, Verb=verb)
+    CALL Write_vtk("carre_sparse.vtk",Msh_D)
 
     IF(present(Verb)) then; if(Verb) then; 
       print *, Msh_D%Nb_Cell
@@ -1654,7 +1673,7 @@ CONTAINS
     ! ENTRY  : 2 Mesh(Msh, Msh_P), LOGICAL
     ! ----------------------------------
     ! Takes in two mesh : one polygonal( Voronoi, Msh ) and one triangular (Primal, Msh_P)
-    ! Calculates the centroid of Msh
+    ! Calculates the Barycenter of Msh
     ! Places the new mesh's cell's seed at the centroids of Msh and creates a triangular mesh based on that 
     ! It then calculates the Voronoi of this mesh
     ! ----------------------------------
@@ -1669,31 +1688,38 @@ CONTAINS
     REAL(prec), DIMENSION(2) :: A,B
     INTEGER :: n,i
 
-    ! Calcul centroid
+    ! Calcul Barycenter
 
     CALL Copy_Mesh(Msh,Msh_)
 
     IF(present(Verb)) then; if(Verb) then; 
-      print *,"calcul centroid"
+      print *,"calcul Barycenter"
     end if;   end if
     
     CALL Calc_Centroid(Msh_)
 
     IF(present(Verb)) then; if(Verb) then; 
-      print *,"Centroid calculated"
+      print *,"Barycenter calculated"
     end if;   end if
     
-    ! Def new Msh on centroid
+    ! Def new Msh on Barycenter
     CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = Msh_P%Nb_EBdr,Nb_VBdr= Msh_P%Nb_VBdr,max_neigh_Ver= Msh_P%max_neigh_Ver)
+    ! CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell + Msh_%Nb_Vbdr, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = Msh_P%Nb_EBdr,Nb_VBdr= Msh_P%Nb_VBdr,max_neigh_Ver= Msh_P%max_neigh_Ver)
 
     Do n =1,Msh_%Nb_Cell
-      Msh_temp%Coord(n,:) = Msh_%Cells(n)%Centroid(:)
+      Msh_temp%Coord(n,:) = Msh_%Cells(n)%Barycenter(:)
     END DO
+
+    ! Do n=1,Msh_%Nb_VBdr
+    !   i = n+ Msh_%NB_Cell
+    !   Msh_temp%Coord(i,:) = Msh%Coord(Msh%VBdr(n),:)
+    ! END DO
+
     Msh_temp%Nb_Cell = 0
     Msh_temp%Nb_Edg  = Msh_P%Nb_EBdr
-    Msh_temp%Nb_Ver = Msh_%Nb_Cell
+    Msh_temp%Nb_Ver = Msh_%Nb_Cell 
     Msh_temp%Nb_EBdr= Msh_P%Nb_EBdr
-    Msh_temp%Bdr =    Msh_P%Bdr
+    Msh_temp%Bdr =    Msh_P%Bdr 
     Msh_temp%VBdr =   Msh_P%VBdr
 
     IF(present(Verb)) then; if(Verb) then; 
@@ -1702,12 +1728,12 @@ CONTAINS
 
     CALL Mesh_Creation(Msh_temp,Msh_2, Verb=Verb)
 
-    CALL msh_neighbors_Tri(Msh_2, Verb=.FALSE.)
-    CALL Normal_Correction_OnBdr(Msh_2, Verb=.FALSE.)
+    CALL msh_neighbors_Tri(Msh_2, Verb=verb)
+    ! CALL Normal_Correction_OnBdr(Msh_2, Verb=verb)
     CALL Calc_center(Msh_2)
     CALL Calc_Surface(Msh_2)
 
-    CALL Voronoi(Msh_2, Msh_New, Verb=Verb)
+    CALL Voronoi(Msh_2, Msh_New, Bdr_Cell= .True., Verb=Verb)
     
     
 

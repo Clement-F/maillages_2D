@@ -1,5 +1,10 @@
 -Structure code
 prendre en charge les Ref des arêtes et les bords du domaine
+uniformiser les notations
+
+-Mesh
+Fusioner deux cellules (s'assurer de la préservation de l'information )
+Maillage correction -> Voir +détail sur Geomphysical
 
 -Lloyd : 
-MAJ du calcul des Centroides
+MAJ du calcul des Centroides -> Centroides pondérés

@@ -17,7 +17,7 @@ Program main
  
     CALL WriteMesh("carre_primal.mesh",Msh, Verb=.False.)
 
-    CALL Voronoi(Msh, Msh_Vor)
+    CALL Voronoi(Msh, Msh_Vor,Bdr_Cell=.TRUE.,Verb=.FALSE.)
 
     CALL Write_vtk("carre_comp.vtk",Msh_Vor)
 

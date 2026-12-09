@@ -341,7 +341,7 @@ MODULE mod_mesh
         CLOSE(11)
 
         ! CALCUL DES VOISINS
-        CALL msh_neighbors_Tri(Msh,Verb=.False.)
+        CALL msh_neighbors_Tri(Msh,Verb=Verb)
 
         ! CALCUL DES CENTRES DES MAILLES
         CALL Calc_center(Msh)     
@@ -495,6 +495,7 @@ MODULE mod_mesh
         INTEGER :: iVer1, iVer2, jVer1, jVer2
         INTEGER :: i,j,k,j_hsh
         INTEGER, DIMENSION(3,2), PARAMETER :: tri2edg = reshape([2,3,1, 3,1,2], [3,2])
+        REAL(prec),DIMENSION(2) :: normal, dir
 
         Msh%SizHead = 2*Msh%NB_Ver
         Msh%Nb_Edg = Msh%Nb_Ver + Msh%Nb_Cell -1 +1
@@ -508,12 +509,14 @@ MODULE mod_mesh
         IF(ALLOCATED(Msh%Edg))      DEALLOCATE(Msh%Edg)
         IF(ALLOCATED(Msh%EdgNeigh)) DEALLOCATE(Msh%EdgNeigh)
         IF(ALLOCATED(Msh%EIsOnBdr)) DEALLOCATE(Msh%EIsOnBdr)
-        IF(ALLOCATED(Msh%VIsOnBDr)) DEALLOCATE(Msh%VIsOnBdr)
+        IF(ALLOCATED(Msh%VIsOnBdr)) DEALLOCATE(Msh%VIsOnBdr)
+        IF(ALLOCATED(Msh%CIsOnBdr)) DEALLOCATE(Msh%CIsOnBdr)
         IF(ALLOCATED(Msh%LstObj))   DEALLOCATE(Msh%LstObj)
         IF(ALLOCATED(Msh%Head))     DEALLOCATE(Msh%Head)
 
-        ALLOCATE(Msh%LstObj  (Msh%Nb_Edg+1,5),   Msh%Edg     (Msh%Nb_Edg,2), Msh%EdgNeigh(Msh%Nb_Edg,2), Msh%Head(Msh%SizHead+1))
-        ALLOCATE(Msh%EIsOnBdr(Msh%Nb_Edg),       Msh%VIsOnBdr(Msh%Nb_Ver))
+        ALLOCATE(Msh%LstObj  (Msh%Nb_Edg+1,5),   Msh%Edg     (Msh%Nb_Edg,2),Msh%EdgNeigh(Msh%Nb_Edg,2), Msh%Head(Msh%SizHead+1))
+        ALLOCATE(Msh%EIsOnBdr(Msh%Nb_Edg),       Msh%VIsOnBdr(Msh%Nb_Ver),  Msh%CIsOnBdr(Msh%Nb_Cell))
+
 
 
         Msh%Head = 0;   Msh%EdgNeigh = 0; Msh%LstObj = 0;   Msh%NbNeigh = 0
@@ -532,6 +535,7 @@ MODULE mod_mesh
 
                 j_hsh = hash_find(iVer1,iVer2,Msh, Verb=.False.)
 
+                ! print *,iTri%index, j_hsh, iVer1,iVer2
                 IF(j_hsh /= 0) THEN !Edge found in hashtable (update)
 
                     CALL hash_add(iVer1,iVer2,iTri%index,Msh,j_hsh)
@@ -568,6 +572,8 @@ MODULE mod_mesh
             print *, "Maximum number of neighbors for a vertex:", Msh%max_neigh_Ver,' : ', maxloc(Msh%NbNeigh(:))
         end if;   end if  
 
+        CALL Calc_center(Msh)
+
         ! print *,Msh%Bdr
         
         IF(ALLOCATED(Msh%VNeigh))   DEALLOCATE(Msh%VNeigh)
@@ -586,6 +592,7 @@ MODULE mod_mesh
 
         Msh%VIsOnBdr(:) = .FALSE.
         Msh%EIsOnBdr(:) = .FALSE.
+        Msh%CIsOnBdr(:) = .FALSE.
         Msh%Cells%CIsOnBdr = .FALSE.
         Msh%NbNeigh = 0;        Msh%Nb_EBdr = 0
 
@@ -606,18 +613,27 @@ MODULE mod_mesh
                 Msh%EIsOnBdr(iEdg) = .TRUE.
 
                 iTri  = Msh%Cells(Msh%EdgNeigh(iEdg,1))
+                Msh%CIsOnBdr(iTri%index) = .TRUE.
                 iTri%CIsOnBdr  = .TRUE.
                 Msh%VIsOnBdr(iVer1) = .TRUE.
                 Msh%VIsOnBdr(iVer2) = .TRUE.
 
                 Msh%Nb_EBdr = Msh%Nb_EBdr + 1
                 Msh%Bdr(Msh%Nb_EBdr,1:2) = Msh%Edg(iEdg,1:2)
+                dir = Msh%Coord(Msh%Bdr(Msh%Nb_EBdr,2),:)-Msh%Coord(Msh%Bdr(Msh%Nb_EBdr,1),:)
+                normal(1) = dir(2); normal(2) = -dir(1)
+                dir = iTri%barycenter -Msh%Coord(Msh%Bdr(Msh%Nb_EBdr,1),:)
+                IF(det(normal, dir) .LT. eps0) THEN
+                    Msh%Bdr(Msh%Nb_EBdr,1) = Msh%Edg(iEdg,2)
+                    Msh%Bdr(Msh%Nb_EBdr,2) = Msh%Edg(iEdg,1)
+                END IF
+                Msh%Cells(Msh%EdgNeigh(iEdg,1)) = iTri
             END IF
         END DO
 
         Msh%Nb_EBdr = COUNT(Msh%EIsOnBdr)
         Msh%Nb_Vbdr = COUNT(Msh%VIsOnBdr)
-        Msh%Nb_CBdr = COUNT(Msh%Cells%CIsOnBdr)
+        Msh%Nb_CBdr = COUNT(Msh%CIsOnBdr)
 
         if (present(Verb)) then; if(Verb) then;  
             print *,Msh%Nb_Edg, "edges and", Msh%Nb_EBdr, "boundary edges found."
@@ -656,9 +672,10 @@ MODULE mod_mesh
         LOGICAL, INTENT(IN), OPTIONAL :: Verb
         TYPE(Cell) :: iCell,jCell
 
-        ! FUNCTION
+        REAL(prec), DIMENSION(2) :: normal,dir
         INTEGER :: iEdg, jEdg
         INTEGER :: iVer1, iVer2, jVer1, jVer2
+        INTEGER :: j_hsh
         INTEGER :: i,j
 
 
@@ -681,9 +698,14 @@ MODULE mod_mesh
         IF(ALLOCATED(Msh%Edg))      DEALLOCATE(Msh%Edg)
         IF(ALLOCATED(Msh%EdgNeigh)) DEALLOCATE(Msh%EdgNeigh)
         IF(ALLOCATED(Msh%EIsOnBdr)) DEALLOCATE(Msh%EIsOnBdr)
+        IF(ALLOCATED(Msh%VIsOnBdr)) DEALLOCATE(Msh%VIsOnBdr)
+        IF(ALLOCATED(Msh%CIsOnBdr)) DEALLOCATE(Msh%CIsOnBdr)
+        IF(ALLOCATED(Msh%LstObj))   DEALLOCATE(Msh%LstObj)
+        IF(ALLOCATED(Msh%Head))     DEALLOCATE(Msh%Head)
+
 
         ALLOCATE(Msh%LstObj  (Msh%Nb_Edg+1,5),   Msh%Edg     (Msh%Nb_Edg,2), Msh%EdgNeigh(Msh%Nb_Edg,2), Msh%Head(Msh%SizHead+1))
-        ALLOCATE(Msh%EIsOnBdr(Msh%Nb_Edg),       Msh%VIsOnBdr(Msh%Nb_Ver))
+        ALLOCATE(Msh%EIsOnBdr(Msh%Nb_Edg),       Msh%VIsOnBdr(Msh%Nb_Ver),   Msh%CIsOnBdr(Msh%Nb_Cell))
         Msh%Head = 0;   Msh%EdgNeigh = 0; Msh%LstObj = 0; Msh%EIsOnBdr = .FALSE.; Msh%NbNeigh = 0
 
         if (present(Verb)) then; if(Verb) then;  
@@ -698,13 +720,13 @@ MODULE mod_mesh
                 iVer1 = iCell%Sommets(mod(iEdg,   iCell%NbSom)+1)
                 iVer2 = iCell%Sommets(mod(iEdg+1, iCell%NbSom)+1)
 
-                j = hash_find(iVer1,iVer2,Msh)
+                j_hsh = hash_find(iVer1,iVer2,Msh)
 
-                IF(j /= 0) THEN
-                    CALL hash_add(iVer1,iVer2,iCell%index,Msh,j)
-                    jCell = Msh%Cells(Msh%LstObj(j,3))
+                IF(j_hsh /= 0) THEN
+                    CALL hash_add(iVer1,iVer2,iCell%index,Msh,j_hsh)
+                    jCell = Msh%Cells(Msh%LstObj(j_hsh,3))
                     iCell%CNeigh(iEdg) = jCell%index
-                    iCell%Cell2Edg(iEdg) = j
+                    iCell%Cell2Edg(iEdg) = j_hsh
 
                     ! print *, jCell%index, jCell%NbSom,'|', jCell%Sommets
 
@@ -713,7 +735,7 @@ MODULE mod_mesh
                         jVer2 = jCell%Sommets( mod(jEdg+1, jCell%NbSom)+1)
                         IF((jVer1 == iVer1 .AND. jVer2 == iVer2) .OR. (jVer1 == iVer2 .AND. jVer2 == iVer1)) THEN
                             jCell%CNeigh(jEdg) = iCell%index
-                            jCell%Cell2Edg(jEdg) = j
+                            jCell%Cell2Edg(jEdg) = j_hsh
                         END IF
                     END DO
                     Msh%Cells(jCell%index) = jCell
@@ -738,6 +760,7 @@ MODULE mod_mesh
             print* ,Msh%max_neigh_Ver, Msh%Nb_EBdr
         end if;   end if  
 
+        CALL Calc_center(Msh)
         
         IF(ALLOCATED(Msh%VNeigh))   DEALLOCATE(Msh%VNeigh)
         IF(ALLOCATED(Msh%Bdr))      DEALLOCATE(Msh%Bdr)
@@ -756,6 +779,7 @@ MODULE mod_mesh
         END DO
 
         Msh%VIsOnBdr(:) = .FALSE.
+        Msh%CIsOnBdr(:) = .FALSE.
         Msh%Cells%CIsOnBdr = .FALSE.
 
         Msh%NbNeigh = 0;        Msh%Nb_EBdr = 0
@@ -772,17 +796,32 @@ MODULE mod_mesh
             Msh%VNeigh(iVer2,Msh%NbNeigh(iVer2)) = iVer1
             IF(Msh%EdgNeigh(iEdg,2) == 0) THEN
 
-                Msh%Cells(Msh%EdgNeigh(iEdg,1))%CIsOnBdr  = .TRUE.
+                iCell = Msh%Cells(Msh%EdgNeigh(iEdg,1))
+                Msh%CIsOnBdr(iCell%index) = .TRUE.
+                iCell%CIsOnBdr  = .TRUE.
                 Msh%VIsOnBdr(iVer1) = .TRUE.
                 Msh%VIsOnBdr(iVer2) = .TRUE.
 
                 Msh%Nb_EBdr = Msh%Nb_EBdr + 1
                 Msh%Bdr(Msh%Nb_EBdr,1:2) = Msh%Edg(iEdg,1:2)
+                dir = Msh%Coord(Msh%Bdr(Msh%Nb_EBdr,2),:)-Msh%Coord(Msh%Bdr(Msh%Nb_EBdr,1),:)
+                normal(1) = dir(2); normal(2) = -dir(1)
+                ! print *,iCell%index,iCell%barycenter
+                dir = iCell%barycenter -Msh%Coord(Msh%Bdr(Msh%Nb_EBdr,1),:)
+
+                IF(det(normal, dir) .LT. eps0) THEN
+                    Msh%Bdr(Msh%Nb_EBdr,1) = Msh%Edg(iEdg,2)
+                    Msh%Bdr(Msh%Nb_EBdr,2) = Msh%Edg(iEdg,1)
+                END IF
+
+                Msh%Cells(Msh%EdgNeigh(iEdg,1)) = iCell
+
+                Msh%Cells(iCell%index) = iCell
             END IF
 
         END DO
 
-        Msh%Nb_CBdr = COUNT(Msh%Cells%CIsOnBdr)
+        Msh%Nb_CBdr = COUNT(Msh%CIsOnBdr)
         Msh%Nb_Vbdr = COUNT(Msh%VIsOnBdr)
 
         if (present(Verb)) then; if(Verb) then;  
@@ -848,7 +887,7 @@ MODULE mod_mesh
 
     END SUBROUTINE
 
-    SUBROUTINE Voronoi(Msh_P,Msh,Verb)
+    SUBROUTINE Voronoi(Msh_P,Msh,Bdr_Cell,Verb)
         !----------------------------------------------------------- 
         !   RETURN : Mesh(Msh)
         !   ENTRY  : Mesh(Msh_P), Logical
@@ -861,6 +900,7 @@ MODULE mod_mesh
         IMPLICIT NONE
         Type(MESH), INTENT(IN)  :: Msh_P
         TYPE(MESH), INTENT(OUT) :: Msh
+        LOGICAL, INTENT(IN)     :: Bdr_Cell
         LOGICAL, INTENT(IN), OPTIONAL :: Verb
 
         TYPE(Cell) :: iCell,jCell
@@ -871,19 +911,24 @@ MODULE mod_mesh
 
         INTEGER, DIMENSION(3) :: ID
         REAL(prec), DIMENSION(2) :: i_To_j,j_To_k, Coord_j, i_To_jd
-        INTEGER :: i,j
+        INTEGER, DIMENSION(3,2), PARAMETER :: tri2edg = reshape([2,3,1, 3,1,2], [3,2])
+        INTEGER, DIMENSION(2) :: Edg
+        INTEGER, ALLOCATABLE, DIMENSION(:) :: Sommets
+        INTEGER :: i,j, Ver,Ver_i, NbEdg, loc
 
+        Msh%Nb_Cell         = Msh_P%Nb_Ver -Msh_P%Nb_Vbdr
+        IF(Bdr_Cell) Msh%Nb_Cell         = Msh_P%Nb_Ver
+        Msh%NB_Ver = Msh_P%Nb_Cell + Msh_P%Nb_VBdr
+        IF(Bdr_Cell)  Msh%NB_Ver = Msh_P%Nb_Cell + Msh_P%Nb_VBdr + Msh_P%Nb_EBdr 
 
-        Msh%Nb_Cell         = Msh_P%Nb_Ver
-        Msh%NB_Ver          = Msh_P%Nb_Cell + Msh_P%Nb_EBdr + Msh_P%Nb_VBdr
         Msh%Nb_Edg          = Msh%NB_Ver + Msh%Nb_Cell -2 +1 +20 !Caractéristique -2 + Vide + Survive
         Msh%max_neigh_Cell  = Msh_P%max_neigh_Ver
         Msh%max_neigh_Ver   = Msh_P%max_neigh_Cell   
         Msh%Nb_Ebdr         = 2*Msh_P%Nb_Ebdr   ! Chaque arête du bord est divisé en deux autres arête du bord
 
         ALLOCATE(Msh%Coord(Msh%NB_Ver,2))
-        ALLOCATE(Msh%Vref(Msh%NB_Ver),      Msh%NbNeigh(Msh%NB_Ver), Msh%VNeigh(Msh%NB_Ver, Msh%max_neigh_Ver), Msh%Ver2Cell(Msh%NB_Ver, Msh%max_neigh_Ver))
-        ALLOCATE(Msh%Edg(Msh%Nb_Edg,2),     Msh%EdgNeigh(Msh%Nb_Edg,2))
+        ALLOCATE(Msh%Vref(Msh%NB_Ver),      Msh%NbNeigh(Msh%NB_Ver), Msh%VNeigh(Msh%NB_Ver, max(Msh%max_neigh_Ver, Msh_P%max_neigh_Ver)), Msh%Ver2Cell(Msh%NB_Ver, max(Msh%max_neigh_Ver, Msh_P%max_neigh_Ver)))
+        ALLOCATE(Msh%Edg(Msh%Nb_Edg,2),     Msh%EdgNeigh(Msh%Nb_Edg,2), Msh%VBdr(Msh%Nb_Ver))
         ALLOCATE(Msh%Cells(Msh%Nb_Cell))
 
         ! assign dual vertex 
@@ -891,33 +936,112 @@ MODULE mod_mesh
             iCell = Msh_P%Cells(i)
             Msh%Vref(i)         = iCell%Cref
             Msh%NbNeigh(i)      = iCell%NbSom
-            Msh%VNeigh(i,:)     = iCell%CNeigh(:)
-            Msh%Coord(i,:)      = iCell%Center(:)
-            Msh%Ver2Cell(i,:)   = iCell%Sommets(:)
+            Msh%VNeigh(i,1:iCell%NbSom)     = iCell%CNeigh(1:iCell%NbSom)
+            Msh%Coord(i,1:2)      = iCell%Center(1:2)
+            Msh%Ver2Cell(i,1:iCell%NbSom)   = iCell%Sommets(1:iCell%NbSom)
         END DO
 
+        IF(.NOT. Bdr_Cell) THEN;    DO i=1,Msh_P%Nb_VBdr
+            j = i+Msh_P%Nb_Cell
+            Ver = Msh_P%VBdr(i)
+            Msh%VBdr(i) = j
+            Msh%Vref(j)                     = Msh_P%Vref(Ver)
+            Msh%NbNeigh(j)                  = Msh_P%NbNeigh(Ver)
+            print *, j,Msh_P%NbNeigh(Ver)
+            Msh%VNeigh(j,1:Msh_P%NbNeigh(Ver))= Msh_P%VNeigh(Ver,1:Msh_P%NbNeigh(Ver))
+            Msh%Coord(j,1:2)                = Msh_P%Coord(Ver,1:2)
+            Msh%Ver2Cell(j,1:Msh_P%NbNeigh(Ver))= Msh_P%Ver2Cell(Ver,1:Msh_P%NbNeigh(Ver))
+        END DO; END IF
+
         ! assign dual Cells
-        DO i=1,Msh_P%Nb_Ver
-            iCell       = Msh%Cells(i)
-            iCell%index = i
+        j =0
+        DO i=1,Msh_P%Nb_Ver; IF(.NOT. Msh_P%VIsOnBdr(i) .OR. Bdr_Cell) THEN
+            j = j +1
+
+            ! if (present(Verb)) then; if(Verb) then;   
+            !     write(*,"(a,i3,a,i3,a)") "adding Cell ",i," The ",j,"e Cell to be added"
+            ! end if;   end if  
+        
+            iCell       = Msh%Cells(j)
+            iCell%index = j
+            iCell%Cref  = i
             iCell%NbSom = Msh_P%NbNeigh(i)
-            iCell%CIsOnBdr = Msh_P%VIsOnBdr(i)
-            iCell%CRef      = Msh_P%VRef(i)
+            iCell%CIsOnBdr = ANY(Msh_P%CIsOnBdr(Msh_P%Ver2Cell(i,1:iCell%NbSom)))
+            ! iCell%CRef     = Msh_P%VRef(i)
+
+            ! ALLOCATE(iCell%Sommets(iCell%NbSom),    iCell%CNeigh(iCell%NbSom),  iCell%Cell2Edg(iCell%NbSom))
             
-            IF(iCell%CIsOnBdr) ALLOCATE(iCell%Sommets(iCell%NbSom+3),    iCell%CNeigh(iCell%NbSom+3),  iCell%Cell2Edg(iCell%NbSom+3))
-            IF(.NOT. iCell%CIsOnBdr) ALLOCATE(iCell%Sommets(iCell%NbSom),    iCell%CNeigh(iCell%NbSom),  iCell%Cell2Edg(iCell%NbSom))
+            IF(iCell%CIsOnBdr) THEN
+                NbEdg = Count(Msh_P%CIsOnBdr(Msh_P%Ver2Cell(i,1:iCell%NbSom)))
+                ALLOCATE(iCell%Sommets(iCell%NbSom+NbEdg+1),    iCell%CNeigh(iCell%NbSom+NbEdg+1),  iCell%Cell2Edg(iCell%NbSom+NbEdg+1))
+            ELSE 
+                ALLOCATE(iCell%Sommets(iCell%NbSom),    iCell%CNeigh(iCell%NbSom),  iCell%Cell2Edg(iCell%NbSom))
+            END IF
 
             iCell%Sommets(1:iCell%NbSom)= Msh_P%Ver2Cell(i,1:iCell%NbSom)
             iCell%CNeigh(1:iCell%NbSom) = Msh_P%VNeigh(i,1:iCell%NbSom)
             iCell%Center(:) = Msh_P%Coord(i,:)
-            Msh%Cells(i) = iCell
-        END DO
+            Msh%Cells(j) = iCell
+        END IF; END DO
 
+        ! Reorder the cells's vertex
         DO i=1,Msh%Nb_Cell
             iCell = Msh%Cells(i)
-            CALL Gift_wrapping(iCell,Msh)
+            if (present(Verb)) then; if(Verb) then;   
+            ! CALL OUT_CELL(iCell)
+            end if;   end if  
+            CALL Gift_wrapping(iCell,Msh,Verb=.FALSE.)
         END DO
 
+        ! Clipping
+        IF(.NOT. Bdr_Cell) THEN;        DO i=1,Msh%Nb_Cell
+            iCell   = Msh%Cells(i)
+            IF(iCell%CIsOnBdr) THEN;    
+            ! print *,'aaaaaaaaaaaaaaaaaaa'
+            ! print *,i
+            ! print *,iCell%Sommets(2)
+            ! CALL OUT_CELL(iCell)
+            IF( ALLOCATED(Sommets) ) DEALLOCATE(Sommets)
+            ALLOCATE(Sommets(iCell%NbSom))
+            Sommets = iCell%Sommets(:)
+            
+            DO j=1,iCell%NbSom
+                Ver = Sommets(j)
+                ! print *,"Ver = ",Ver
+        
+                IF(Msh_P%CIsOnBdr(Ver))THEN 
+                    Ver_i = FINDLOC(Msh_P%Cells(Ver)%Sommets(:), iCell%Cref , DIM=1)
+                    Edg(1) = Msh_P%Cells(Ver)%Sommets(Tri2Edg(Ver_i,1))
+                    Edg(2) = Msh_P%Cells(Ver)%Sommets(Tri2Edg(Ver_i,2))
+
+                    IF(Size(iCell%Sommets(:)) .GT. Size(Sommets(:))) THEN 
+                        loc = FINDLOC(iCell%Sommets(:), Edg(1), DIM=1)
+                        loc = max(FINDLOC(iCell%Sommets(:), Edg(1), DIM=1),loc)
+                        IF(loc .GT. 0) CALL Remove_Vertex_onCell( iCell%Sommets(loc), iCell)
+                    END IF
+
+                    Edg = Edg + Msh_P%Nb_Cell
+                    ! print *,"Edg =",Edg
+                    ! print *, iCell%Sommets(:)
+                    
+                    CALL Insert_Vertex_onCell(Edg(2),Ver,iCell,'bef') 
+                    ! print *, iCell%Sommets(:)
+
+                    loc = FINDLOC(iCell%Sommets(:), Ver, DIM=1)
+                    iCell%Sommets(loc) = Edg(1)
+
+                    ! print *,"loc =",loc
+                    ! print *, iCell%Sommets(:)
+
+                END IF
+            END DO;  ENDIF
+
+            ! CALL OUT_CELL(iCell)
+            Msh%Cells(i)    =iCell
+        END DO;     END IF
+
+        IF(Bdr_Cell) THEN
+        !  Each boundary Vertex is also a cell
         DO i=1,Msh_P%Nb_Vbdr
             Ver_Pi = Msh_P%VBdr(i)
             ind = Msh_P%Nb_Cell + i
@@ -929,6 +1053,7 @@ MODULE mod_mesh
             Msh%Cells(Cell_Di)%Sommets(Msh%Cells(Cell_Di)%NbSom)= ind
         END DO
 
+        ! ! Each boundary edge gives a vertex on the dual mesh
         DO i=1,Msh_P%Nb_Ebdr
             ind = Msh_P%Nb_Cell + Msh_P%Nb_Vbdr + i
 
@@ -1011,17 +1136,20 @@ MODULE mod_mesh
             END IF
             msh%Cells(iCell%index) = iCell
         END DO
+        END IF
 
 
         if (present(Verb)) then; if(Verb) then;   
             print *, "Calculating neighbors for the dual mesh"
         end if;   end if  
         
+        CALL Calc_Centroid(Msh)
         CALL msh_neighbors(Msh,Verb)
 
     END SUBROUTINE
 
-    SUBROUTINE Gift_Wrapping(nCell,Msh)
+
+    SUBROUTINE Gift_Wrapping(nCell,Msh,Verb)
         !----------------------------------------------------------- 
         !   RETURN : NONE
         !   ENTRY  : Cell, Mesh
@@ -1034,6 +1162,7 @@ MODULE mod_mesh
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
         TYPE(Cell), INTENT(INOUT) :: nCell
+        LOGICAL,    INTENT(IN), OPTIONAL :: Verb
         REAL(prec),DIMENSION(nCell%NbSom,2) :: Coord_Cell
         REAL(prec),DIMENSION(2) :: Coord_i,Coord_j, Coord_start, vect, vect_next,vect_prev
         INTEGER, DIMENSION(nCell%NbSom) :: Convex_hull
@@ -1078,11 +1207,18 @@ MODULE mod_mesh
         Next_Point  = nCell%Sommets(Next_ind)
 
         i = 2;      NbPoints = 1
-        ! print *,Start_Point, nCell%NbSom
-        ! print *, nCell%Sommets(:)
-        ! print *,'a',Msh%Coord(nCell%Sommets(1:nCell%NbSom),:)
+
+        if (present(Verb)) then; if(Verb) then;   
+            print *,Start_Point, nCell%NbSom
+            print *, nCell%Sommets(:)
+            print *,'a',Msh%Coord(nCell%Sommets(1:nCell%NbSom),:)
+        end if;   end if  
+        
         DO WHILE(Next_Point .NE. Start_Point)
-            ! print *,'----------------', nCell%index, '--------------'
+            if (present(Verb)) then; if(Verb) then;   
+                print *,'----------------', nCell%index, '--------------'
+            end if;   end if  
+
             Coord_i = Msh%Coord(Ver_i,:)
             
             Next_ind = mod(FINDLOC(nCell%Sommets(:),Ver_i,DIM=1),nCell%NbSom) + 1
@@ -1096,7 +1232,10 @@ MODULE mod_mesh
                 vect = Coord_j- Coord_i
 
 
-                ! print *,Ver_i,ver_j, Next_Point,  norm2(vect-vect_prev), norm2(vect-vect_prev) .GT. eps0
+                if (present(Verb)) then; if(Verb) then;   
+                    print *,Ver_i,ver_j, Next_Point,  norm2(vect-vect_prev), norm2(vect-vect_prev) .GT. eps0
+                end if;   end if  
+
                 ! IF it is to the left of the previous guess and it's not the same vector as the last
                 IF((det(vect,vect_next)<eps0 .AND. Ver_j .NE. Ver_i) .AND.  norm2(vect-vect_prev) .GT. eps0) THEN
                     Next_Point = Ver_j
@@ -1120,7 +1259,7 @@ MODULE mod_mesh
 
     END SUBROUTINE Gift_Wrapping
 
-    SUBROUTINE Correct_Mesh(Msh)
+    SUBROUTINE Correct_Mesh(Msh,verb)
         !----------------------------------------------------------- 
         !   RETURN : NONE
         !   ENTRY  : Mesh
@@ -1135,6 +1274,7 @@ MODULE mod_mesh
         TYPE(Cell) :: iCell, jCell
         INTEGER :: i,j,k
         REAL(prec), DIMENSION(2) :: iCenter, jCenter 
+        LOGICAL,INTENT(IN), OPTIONAL :: verb
 
         print *,"CLEANING MESH"
 
@@ -1150,10 +1290,19 @@ MODULE mod_mesh
                 jCell = Msh%Cells(iCell%CNeigh(j))
                     jCenter = jCell%Center(:)
 
-                    ! print *, iCell%index,jCell%index
+                    ! if (present(Verb)) then; if(Verb) then;   
+                    !     print *, iCell%index,jCell%index
+                    !     print *, jCenter, iCenter,norm2(jCenter- iCenter)
+                    ! end if;   end if  
 
-                    IF(norm2(jCenter- iCenter) .LT. eps0) THEN
-                        CALL Fuse_cells(iCell,jCell,Msh)
+                    IF(norm2(jCenter- iCenter) .LT. 10e-3) THEN
+
+                        if (present(Verb)) then; if(Verb) then;   
+                            print *,"FUSING CELLS :",iCell%index,jCell%index
+                        end if;   end if  
+                        CALL Fuse_cells(iCell%index,jCell%index,Msh,verb=.false.)
+                        iCell = Msh%Cells(iCell%index)
+                        iCenter= iCell%Center
                     END IF
                 END IF
             END DO

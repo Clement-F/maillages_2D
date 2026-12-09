@@ -16,7 +16,8 @@ module mod_Var
     INTEGER, ALLOCATABLE, DIMENSION(:) :: Sommets, CNeigh   ! Sommets assignée aux mailles et voisins des mailles
                                                                 ! Sommets0 et Cneigh0 sont de dimension (nb_cell0, maxneigh) où la 2e coordonée est le stockage
     INTEGER, ALLOCATABLE, DIMENSION(:) :: Cell2Edg            ! Pointer to EdgeTable
-    REAL(prec), DIMENSION(2) :: Centroid, Center          ! Coordonnées des centres des mailles du maillage , de dimension (nb_cell0, 2)
+    REAL(prec), ALLOCATABLE,DIMENSION(:,:) :: normal   ! normal et longueur des bords de la cellules
+    REAL(prec), DIMENSION(2) :: Barycenter, CircumCenter  ,Center          ! Coordonnées des centres des mailles du maillage , de dimension (nb_cell0, 2)
     REAL(prec) :: Surface
     LOGICAL :: CIsOnBdr
 
@@ -45,6 +46,7 @@ module mod_Var
     REAL(prec), ALLOCATABLE, DIMENSION(:,:) :: Coord           ! Coordonnées des sommets du maillage , de dimension (Nb_Ver0, 2)
 
     ! Edges 
+    REAL(prec), ALLOCATABLE, DIMENSION(:) :: length
     INTEGER, ALLOCATABLE, DIMENSION(:)   :: Eref                  ! Ref des aretes
     INTEGER, ALLOCATABLE, DIMENSION(:,:) :: Edg                 ! Indices des deux sommets composant l'arete
     INTEGER, ALLOCATABLE, DIMENSION(:,:) :: EdgNeigh            ! Indices des deux cellules voisines de l'arete 
@@ -57,7 +59,7 @@ module mod_Var
     INTEGER, ALLOCATABLE, DIMENSION(:) :: VBdr                    ! Lst of Bdr vertex's index ex : (5,14,20,36,...)
     LOGICAL, ALLOCATABLE, DIMENSION(:) :: VIsOnBdr
     LOGICAL, ALLOCATABLE, DIMENSION(:) :: EIsOnbdr              
-
+    LOGICAL, ALLOCATABLE, DIMENSION(:) :: CIsOnBdr
     ! HASH TABLE
     INTEGER :: SizHead                                          ! Maximum key value, the key is in [0,SizHead-1]
     INTEGER :: NbrObj                                           ! Number of objects in the hash table

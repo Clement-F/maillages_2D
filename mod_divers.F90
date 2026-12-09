@@ -249,10 +249,10 @@ CONTAINS
         DO i = 1, Msh%Nb_Cell
             iTri = Msh%Cells(i)
 
-            ! A = Msh%Coord(iTri%Sommets(1),:)
-            ! B = Msh%Coord(iTri%Sommets(2),:)
-            ! C = Msh%Coord(iTri%Sommets(3),:)
-            ! iTri%Center(:) = Circumcenter(A, B, C)
+            A = Msh%Coord(iTri%Sommets(1),:)
+            B = Msh%Coord(iTri%Sommets(2),:)
+            C = Msh%Coord(iTri%Sommets(3),:)
+            iTri%CircumCenter(:) = Circumcenter(A, B, C)
 
             ! IF(.NOT. Is_inside_triangle(A, B, C, Msh%Center(iTri,:)) .AND. Msh%CIsOnBdr(iTri) ) THEN
             !     print *, "Circumcenter is outside the triangle for cell ", iTri
@@ -260,8 +260,11 @@ CONTAINS
             !     Msh%Center(iTri,2) = Sum(Msh%Coord(Msh%Sommets(iTri,1:3),2)) / 3.0_prec
             ! END IF
 
-            iTri%Center(1) = Sum(Msh%Coord(iTri%Sommets(1:3),1)) / 3.0_prec
-            iTri%Center(2) = Sum(Msh%Coord(iTri%Sommets(1:3),2)) / 3.0_prec
+            iTri%BaryCenter(1) = Sum(Msh%Coord(iTri%Sommets(1:3),1)) / 3.0_prec
+            iTri%BaryCenter(2) = Sum(Msh%Coord(iTri%Sommets(1:3),2)) / 3.0_prec
+
+            iTri%Center = iTri%CircumCenter
+            ! iTri%Center = iTri%BaryCenter
 
             Msh%Cells(iTri%index) = iTri
         END DO
@@ -283,7 +286,7 @@ CONTAINS
 
         DO n=1,Msh%Nb_Cell
             nCell = Msh%Cells(n)
-            C = nCell%Center
+            C = nCell%BaryCenter
             surf =0._prec
 
             DO i =1,nCell%NbSom
@@ -302,22 +305,24 @@ CONTAINS
         !   RETURN : NONE
         !   ENTRY  : Mesh , LOGICAL           
         !-----------------------------------------------------------
-        !   add the cell's centroid to the mesh property
-        !   IF the mesh is triangular, centroid = (A+B+C)/Surf
+        !   add the cell's Barycenter to the mesh property
+        !   IF the mesh is triangular, Barycenter = (A+B+C)/Surf
         !-----------------------------------------------------------
         TYPE(MESH), INTENT(INOUT) :: Msh 
         TYPE(CELL) :: nCell
         INTEGER :: n,i 
-        REAL(prec), DIMENSION(2) :: A,B
+        INTEGER, DIMENSION(2) :: Bdr_Edg
+        REAL(prec), DIMENSION(2) :: A,B, dir, normal
         REAL(prec) :: surf_tri
         LOGICAL, INTENT(IN), OPTIONAL :: verb
 
         DO n=1,Msh%Nb_Cell
         nCell = Msh%Cells(n)
 
-        IF(.NOT. nCell%CIsOnBdr) THEN
-            nCell%Centroid = 0._prec
+            nCell%Barycenter = 0._prec
             nCell%Surface = 0._prec
+            ! print *,nCell%Sommets(:)
+            ! print *, msh%nb_ver
             DO i=1,nCell%NbSom
             A = Msh%Coord(nCell%Sommets(mod(i,   nCell%NbSom)+1),:)
             B = Msh%Coord(nCell%Sommets(mod(i+1, nCell%NbSom)+1),:)
@@ -326,28 +331,28 @@ CONTAINS
 
             nCell%Surface     = nCell%Surface  + Surf_tri
 
-            nCell%Centroid(1) = nCell%Centroid(1) + (A(1)+B(1))*surf_tri
-            nCell%Centroid(2) = nCell%Centroid(2) + (A(2)+B(2))*surf_tri
+            nCell%Barycenter(1) = nCell%Barycenter(1) + (A(1)+B(1))*surf_tri
+            nCell%Barycenter(2) = nCell%Barycenter(2) + (A(2)+B(2))*surf_tri
             END DO
-            nCell%Centroid(:) = nCell%Centroid(:)/(3*nCell%Surface + eps0)
-        ELSE 
-            nCell%Centroid = nCell%Center
-        END IF
+            nCell%Barycenter(:) = nCell%Barycenter(:)/(3*nCell%Surface + eps0)
 
-        ! print *,nCell%Centroid
+            ! IF( nCell%CIsOnBdr) THEN
+            !     Bdr_Edg= nCell%Cell2Edg(FINDLOC(nCell%Cneigh(:),0,DIM=1)) ! boundary not in the mesh
+                
+            !     dir = Msh%Coord(Bdr_Edg(2),:)-Msh%Coord(Bdr_Edg(1),:)
+            !     normal(1) = dir(2); normal(2) = -dir(1)
+            !     dir = nCell%barycenter -Msh%Coord(Bdr_Edg(1),:)
+            !     IF(det(normal, dir) .LT. eps0) THEN
+            !         nCell%Barycenter(:) =  (Msh%Coord(Bdr_Edg(1),:) +  Msh%Coord(Bdr_Edg(2),:)) /2._prec
+            !     END IF
+            ! END IF
+
+        if (present(Verb)) then; if(Verb) then;
+            print *,nCell%Barycenter
+        end if;   end if
 
         Msh%Cells(n) = nCell
         END DO
-
-        ! if (present(Verb)) then; if(Verb) then;
-        !     print *,nCell%Centroid
-        ! end if;   end if
-
-            
-        ! Msh%Cells(n) = nCell
-        ! END DO
-
-
     END SUBROUTINE Calc_Centroid
 
     FUNCTION Circumcenter(A, B, C)                                    
@@ -414,7 +419,10 @@ CONTAINS
         loc_j = FINDLOC(nCell%Sommets(:),jVer,DIM=1)
 
         IF(bef_aft == 'bef') THEN
-            loc_j = loc_j - 1
+            IF(loc_j == 1) THEN; loc_j = nCell%NbSom
+            ElSE ;loc_j = loc_j - 1
+            ENDIF
+            ! print *,loc_j
         END IF
 
         nCell%Sommets(1:loc_j) = temp_Sommets(1:loc_j)
@@ -424,6 +432,29 @@ CONTAINS
         nCell%NbSom = nCell%NbSom + 1
 
     END SUBROUTINE Insert_Vertex_onCell
+
+    SUBROUTINE Remove_Vertex_onCell(jVer,nCell)                   
+        !-----------------------------------------------------------
+        !   RETURN : NONE
+        !   ENTRY  : 2 INT(iVer,jVer); 1 Cell; LOGICAL
+        !----------------------------------------------------------- 
+        ! Remove vertex i behind/after Vertex j in Sommets(nCell,:)           
+        !-----------------------------------------------------------
+        IMPLICIT NONE
+        INTEGER,INTENT(IN) :: jVer
+        TYPE(Cell) :: nCell
+        INTEGER, DIMENSION(nCell%NbSom) :: temp_Sommets
+        INTEGER :: loc_j
+
+        temp_Sommets = nCell%Sommets(1:nCell%NbSom)
+        loc_j = FINDLOC(nCell%Sommets(:),jVer,DIM=1)
+
+        nCell%Sommets(1:loc_j) = temp_Sommets(1:loc_j)
+        nCell%Sommets(loc_j+1:nCell%NbSom) = temp_Sommets(loc_j+1:nCell%NbSom)
+
+        nCell%NbSom = nCell%NbSom - 1
+
+    END SUBROUTINE Remove_Vertex_onCell
 
     FUNCTION hash_find(iVer1, iVer2, Msh,verb) RESULT(j_hsh)                
         !-----------------------------------------------------------
@@ -638,10 +669,10 @@ CONTAINS
 
     END FUNCTION IsConvex
 
-    SUBROUTINE Fuse_cells(iCell,jCell,Msh,verb)           
+    SUBROUTINE Fuse_cells(i_Cell,j_Cell,Msh,verb)           
         !-----------------------------------------------------------
         !   RETURN : NONE
-        !   ENTRY  : 2 Cell, Mesh, LOGICAL
+        !   ENTRY  : 2 INT , Mesh, LOGICAL
         !-----------------------------------------------------------
         !   Fuse the cells iCell and jCell together
         !   The resulting cell is a.s. non convex
@@ -652,48 +683,55 @@ CONTAINS
         !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
-        TYPE(CELL), INTENT(INOUT) :: iCell,jCell
-        INTEGER :: index_edg, Common_Edg, size_list
-        INTEGER :: Ver_1, Ver_2, Ver_temp, index_temp, size_fused_cell
-        INTEGER, DIMENSION(iCell%NbSom + jCell%NbSom -2) :: Sommets_temp
+        INTEGER, INTENT(IN) :: i_Cell,j_Cell
         LOGICAL, INTENT(IN), OPTIONAL :: verb
 
+        TYPE(CELL) :: iCell,jCell, nCell
+        INTEGER :: index_edg, Common_Edg, size_list
+        INTEGER :: Ver_1, Ver_2, Ver_temp, index_temp, size_nCell
+        INTEGER :: i, Ver
+
+        iCell= Msh%Cells(i_Cell); jCell = Msh%Cells(j_Cell)
         IF(iCell%index == jCell%index) STOP "FUSE CELLS ERROR : SAME CELLS"
         
-        size_fused_cell = iCell%NbSom + jCell%NbSom -2
+        size_nCell = iCell%NbSom + jCell%NbSom -2
+        nCell%NbSom = size_nCell
+        ALLOCATE(nCell%Sommets(size_nCell), nCell%CNeigh(size_nCell), nCell%Cell2Edg(size_nCell))
 
-        ! CNeigh(jEdg) = Cell_Nghb ; Cell2Edg(jEdg) = j_hsh
         Common_Edg = iCell%Cell2Edg(FINDLOC(iCell%CNeigh(:), jCell%index, DIM=1))
-
         Ver_1 = Msh%LstObj(Common_Edg,1); Ver_2 = Msh%LstObj(Common_Edg,2)
-
-        ! CRef (?)
-
 
         if (present(Verb)) then; if(Verb) then;
             write(*,fmt='("Fusing cells", i3," with ",i3)') iCell%index, jCell%index
         end if;   end if
 
-        ! Sommets
-        ! ALLOCATE ???
-
         ! index_edg splits the Sommets list of iCell in two [1,..,index_edg] // [index_edg+1,...,NbSom]
         ! find the edge in the Receiving cell
+
         index_edg =     FINDLOC(iCell%Sommets(:),Ver_1,DIM=1)
-        index_edg = min(FINDLOC(iCell%Sommets(:),Ver_2,DIM=1),index_edg)
+        index_edg = min(FINDLOC(iCell%Sommets(:),Ver_2,DIM=1),index_edg)    !<- works because %sommets is ordered clockwise
 
-        IF(index_edg ==1 .AND. (iCell%Sommets(iCell%NbSom) == Ver_1 .OR. iCell%Sommets(iCell%NbSom) == Ver_2) ) index_edg = iCell%NbSom
+        ! Si l'edge est [NbSom,1] (possible par modulaire)
+        IF(index_edg ==1 .AND. (iCell%Sommets(iCell%NbSom) == Ver_1 &
+                        &.OR.   iCell%Sommets(iCell%NbSom) == Ver_2) ) index_edg = iCell%NbSom
+                        
 
-        Sommets_temp(1:index_edg) = iCell%Sommets(1:index_edg)
+        nCell%Sommets(1:index_edg) = iCell%Sommets(1:index_edg)
+        nCell%CNeigh(1:index_edg)  = iCell%Cneigh(1:index_edg)
+        nCell%Cell2Edg(1:index_edg)= iCell%Cell2Edg(1:index_edg)
         size_list = index_edg
         index_temp = FINDLOC(jCell%Sommets(:), iCell%Sommets(index_edg), DIM=1)
 
         ! Add the deleted cells after the edge
-        DO WHILE(( Ver_temp .NE. Ver_1 .AND. Ver_temp .NE. Ver_2) .AND. (size_list .LT.  size_fused_cell))
+        DO WHILE(( Ver_temp .NE. Ver_1 .AND. Ver_temp .NE. Ver_2) .AND. (size_list .LT.  size_nCell))
             index_temp = mod(index_temp, jCell%NbSom)+1
+
             Ver_temp = jCell%Sommets( index_temp)
             size_list = size_list + 1
-            Sommets_temp(size_list) = Ver_temp
+
+            nCell%Sommets(size_list) = Ver_temp
+            nCell%CNeigh(size_list)  = jCell%Cneigh(index_temp)
+            nCell%Cell2Edg(size_list)= jCell%Cell2Edg(index_temp)
         END DO
 
         ! Add the Receiving cell's missing vertex to the list
@@ -701,10 +739,12 @@ CONTAINS
             index_temp = mod(index_edg+1, iCell%NbSom)+1
             Ver_temp = iCell%Sommets( index_temp) 
             size_list = size_list + 1
-            Sommets_temp(size_list) = Ver_temp
+            nCell%Sommets(size_list) = Ver_temp
+            nCell%CNeigh(size_list)  = iCell%Cneigh(index_temp)
+            nCell%Cell2Edg(size_list)= iCell%Cell2Edg(index_temp)
         END IF
             
-        DO WHILE(( Ver_temp .NE. Ver_1 .AND. Ver_temp .NE. Ver_2) .AND. (size_list .LT.  size_fused_cell))
+        DO WHILE(( Ver_temp .NE. Ver_1 .AND. Ver_temp .NE. Ver_2) .AND. (size_list .LT.  size_nCell))
             index_temp = mod(index_temp, iCell%NbSom)+1
             Ver_temp = iCell%Sommets( index_temp)
 
@@ -714,28 +754,38 @@ CONTAINS
 
             IF( Ver_temp == Ver_1 .OR. Ver_temp == Ver_2) EXIT
             size_list = size_list + 1
-            Sommets_temp(size_list) = Ver_temp
+            nCell%Sommets(size_list) = Ver_temp
+            nCell%CNeigh(size_list)  = iCell%Cneigh(index_temp)
+            nCell%Cell2Edg(size_list)= iCell%Cell2Edg(index_temp)
         END DO
-
-
-        DEALLOCATE(iCell%Sommets)
-        ALLOCATE(iCell%Sommets(size_list))
         
         if (present(Verb)) then; if(Verb) then;
-            print *, size_list,',',sommets_temp
+            print *, size_list,',',nCell%Sommets
         end if;   end if
-        iCell%Sommets(:) = Sommets_Temp(1:size_list)
-
 
         ! NbSom
         iCell%NbSom = size_list
         Msh%max_neigh_Cell = max(Msh%max_neigh_Cell, iCell%NbSom)
 
-        ! 
+        nCell%index = iCell%index
+        nCell%center= (iCell%Center + jCell%Center)/2._prec
+        Msh%Cells(iCell%index) = nCell
+        Msh%Cells(jCell%index) = Msh%Cells(Msh%Nb_Cell)
+        msh%Cells(jCell%index)%index = j_Cell
+        Msh%Cells(Msh%Nb_Cell) = Void_Cell
+        Msh%nb_Cell = Msh%Nb_Cell - 1
 
+        Call Hash_Suppr(Ver_1,Ver_2,j_Cell,Msh)
 
-        Msh%Cells(iCell%index) = iCell
-        Msh%Cells(jCell%index) = Void_cell
+        DO i=1,nCell%NbSom
+            Ver = nCell%Sommets(i)
+            index_temp = FINDLOC(Msh%Ver2Cell(Ver,:),jCell%index, DIM=1)
+            IF(index_temp .NE. 0) THEN
+                Msh%Ver2Cell(Ver,index_temp) = Msh%Ver2Cell(Ver,Msh%NbNeigh(Ver))
+                Msh%Ver2Cell(Ver,Msh%NbNeigh(Ver)) = 0
+                Msh%NbNeigh(Ver) = Msh%NbNeigh(Ver) - 1
+            END IF
+        END DO
 
 
 
@@ -846,7 +896,7 @@ CONTAINS
         DEALLOCATE(Msh%Cells)
         DEALLOCATE(Msh%VRef,  Msh%NbNeigh, Msh%VNeigh, Msh%Ver2Cell, Msh%Coord)
         DEALLOCATE(Msh%Edg,   Msh%EdgNeigh)
-        DEALLOCATE(Msh%Bdr,   Msh%VBdr,     Msh%VIsOnBdr, Msh%EIsOnBdr)
+        DEALLOCATE(Msh%Bdr,   Msh%VBdr,     Msh%VIsOnBdr, Msh%EIsOnBdr, Msh%CIsOnBdr)
         ! DEALLOCATE(Msh%Head,  Msh%LstObj)
 
 
@@ -870,9 +920,9 @@ CONTAINS
         ALLOCATE(Msh%Edg(Nb_Edg,2),     Msh%EdgNeigh(Nb_Edg,2))
         Msh%Edg(1:mEdg,:) = Msh_Cpy%Edg(1:mEdg,:);                  Msh%EdgNeigh(1:mEdg,:) = Msh_Cpy%EdgNeigh(1:mEdg,:)
 
-        ALLOCATE(Msh%Bdr(Msh%Nb_EBdr,2),       Msh%VBdr(Msh%Nb_VBdr),   Msh%VIsOnBdr(Nb_Ver),   Msh%EIsOnBdr(Nb_Edg)) 
+        ALLOCATE(Msh%Bdr(Msh%Nb_EBdr,2),       Msh%VBdr(Msh%Nb_VBdr),   Msh%VIsOnBdr(Nb_Ver),   Msh%EIsOnBdr(Nb_Edg),Msh%CIsOnBdr(Nb_Cell)) 
         Msh%Bdr = Msh_Cpy%Bdr;               Msh%VBdr = Msh_Cpy%VBdr;        
-        Msh%VIsOnBdr(1:mVer) = Msh_Cpy%VIsOnBdr(1:mVer);     Msh%EIsOnBdr(1:mEdg) = Msh_Cpy%EIsOnBdr(1:mEdg)
+        Msh%VIsOnBdr(1:mVer) = Msh_Cpy%VIsOnBdr(1:mVer);     Msh%EIsOnBdr(1:mEdg) = Msh_Cpy%EIsOnBdr(1:mEdg); Msh%CIsOnBdr(1:mCell) = Msh_Cpy%CIsOnBdr(1:mCell)
 
         ! ALLOCATE(Msh%Head( Msh%SizHead), Msh%LstObj(Msh%Nb_Edg,5))
         ! Msh_Cpy%Head = Msh%Head;                    Msh_Cpy%LstObj = Msh%LstObj
@@ -894,7 +944,7 @@ CONTAINS
         ALLOCATE(Msh%Cells(Nb_Cell))
         ALLOCATE(Msh%VRef(Nb_Ver),  Msh%NbNeigh(Nb_Ver),  Msh%Coord(Nb_Ver,2))
         ALLOCATE(Msh%Edg(Nb_Edg,2),     Msh%EdgNeigh(Nb_Edg,2))
-        ALLOCATE(Msh%VIsOnBdr(Nb_Ver),   Msh%EIsOnBdr(Nb_Edg)) 
+        ALLOCATE(Msh%VIsOnBdr(Nb_Ver),   Msh%EIsOnBdr(Nb_Edg),  Msh%CIsOnBdr(Nb_Cell))
 
         IF(present(Nb_EBdr))        THEN; ALLOCATE(Msh%Bdr(Nb_EBdr,2));                 Else;    ALLOCATE(Msh%Bdr(Msh%Nb_EBdr,2));                END IF
         IF(present(Nb_VBdr))        THEN; ALLOCATE(Msh%VBdr(Nb_VBdr));                  Else;    ALLOCATE(Msh%VBdr(Msh%Nb_VBdr));               END IF
@@ -918,7 +968,7 @@ CONTAINS
         DEALLOCATE(Msh%VRef,  Msh%NbNeigh,  Msh%Coord, Msh%VNeigh)
         DEALLOCATE(Msh%Ver2Cell)
         DEALLOCATE(Msh%Edg,     Msh%EdgNeigh)
-        DEALLOCATE(Msh%Bdr,       Msh%VBdr,   Msh%VIsOnBdr,   Msh%EIsOnBdr) 
+        DEALLOCATE(Msh%Bdr,       Msh%VBdr,   Msh%VIsOnBdr,   Msh%EIsOnBdr, Msh%CIsOnBdr) 
 
     END SUBROUTINE DEALLOCATE_Mesh
 
@@ -979,8 +1029,8 @@ CONTAINS
         end if;   end if  
 
         IF(Allocated(Msh%Bdr)) THEN
-        ALLOCATE(Msh_Cpy%Bdr(Msh_Cpy%Nb_EBdr,2),       Msh_Cpy%VBdr(Msh_Cpy%Nb_VBdr),   Msh_Cpy%VIsOnBdr(Msh_Cpy%Nb_Ver),   Msh_Cpy%EIsOnBdr(Msh_Cpy%Nb_Edg)) 
-        Msh_Cpy%Bdr= Msh%Bdr;                           Msh_Cpy%VBdr = Msh%VBdr;        Msh_Cpy%VIsOnBdr = Msh%VIsOnBdr;     Msh_Cpy%EIsOnBdr = Msh%EIsOnBdr
+        ALLOCATE(Msh_Cpy%Bdr(Msh_Cpy%Nb_EBdr,2),       Msh_Cpy%VBdr(Msh_Cpy%Nb_VBdr),   Msh_Cpy%VIsOnBdr(Msh_Cpy%Nb_Ver),   Msh_Cpy%EIsOnBdr(Msh_Cpy%Nb_Edg),   Msh_Cpy%CIsOnBdr(Msh%Nb_Cell)) 
+        Msh_Cpy%Bdr= Msh%Bdr;                           Msh_Cpy%VBdr = Msh%VBdr;        Msh_Cpy%VIsOnBdr = Msh%VIsOnBdr;     Msh_Cpy%EIsOnBdr = Msh%EIsOnBdr;   Msh_Cpy%CIsOnBdr= Msh%CIsOnBdr
         END IF
 
         ! ALLOCATE(Msh_Cpy%Head( Msh_Cpy%SizHead),    Msh_Cpy%LstObj(Msh%Nb_Edg,5))
@@ -999,16 +1049,16 @@ CONTAINS
         TYPE(Mesh), INTENT(INOUT) :: Msh
         INTEGER, INTENT(IN) :: Nb_Cell
         LOGICAL, INTENT(IN), OPTIONAL :: Verb
-        TYPE(Cell), DIMENSION(1:Nb_Cell) :: New_Cell
+        TYPE(Cell), DIMENSION(1:Nb_Cell) :: nCell
 
         if (present(Verb)) THEN; IF(Verb) then
             print*, "REALLOC_Cells: ", Msh%Nb_Cell,',',Nb_Cell
         end if; END IF
 
-        New_Cell(1:Msh%Nb_Cell) = Msh%Cells(1:Msh%Nb_Cell)
+        nCell(1:Msh%Nb_Cell) = Msh%Cells(1:Msh%Nb_Cell)
         IF(ALLOCATED(Msh%Cells)) DEALLOCATE(Msh%Cells)
         ALLOCATE(Msh%Cells(Nb_Cell))
-        Msh%Cells(1:Msh%Nb_Cell)= New_Cell(1:Msh%Nb_Cell)
+        Msh%Cells(1:Msh%Nb_Cell)= nCell(1:Msh%Nb_Cell)
 
     END SUBROUTINE REALLOC_Cells
 
@@ -1102,7 +1152,7 @@ CONTAINS
 
     END SUBROUTINE REALLOC_V2C
 
-    SUBROUTINE Out_Cell(inCell)
+    SUBROUTINE Out_Cell(Cell_)
         !----------------------------------------------------------- 
         !   RETURN : NONE
         !   ENTRY  : Cell
@@ -1110,23 +1160,29 @@ CONTAINS
         !   Spits out all the info one could want on a cell
         !----------------------------------------------------------- 
         IMPLICIT NONE
-        TYPE(Cell), INTENT(IN) :: inCell
-        CHARACTER (len=63):: fmt_
-        INTEGER :: i
+        TYPE(Cell), INTENT(IN) :: Cell_
+        CHARACTER (len=100):: fmt_
 
-        write(*,fmt='("----------- cell ",i5," -----------")') inCell%index
-        write(*,fmt='("Ref of Cell :", i3)') inCell%CRef
-        write(*,fmt='("Nb of vertex:", i3)') inCell%NbSom
+        write(*,fmt='("----------- cell ",i5," -----------")') Cell_%index
+        write(*,fmt='("Ref of Cell :", i3)') Cell_%CRef
+        write(*,fmt='("Color of Cell :", i3)') Cell_%Color
+        write(*,fmt='("Nb of vertex:", i3)') Cell_%NbSom
 
-        fmt_ = '("Sommets :"'// Repeat(',i5,";"',inCell%NbSom)//")"
-        write(*,fmt=fmt_) inCell%Sommets(:)
-        fmt_ = '("Voisins :"'// Repeat(',i5,";"',inCell%NbSom)//")"
-        write(*,fmt=fmt_) inCell%CNeigh(:)
-        fmt_ = '("Edges   :"'// Repeat(',i5,";"',inCell%NbSom)//")"
-        write(*,fmt=fmt_) inCell%Cell2Edg(:)
+        fmt_ = '("Sommets :"'// Repeat(',i5,";"',Cell_%NbSom)//")"
+        ! print *,fmt_
+        write(*,fmt_) Cell_%Sommets(:)
+        print *,"------------"
 
-        write(*,fmt='("Centre :",f8.3,";",f8.3)') inCell%Center
-        write(*,fmt='("Surface:",f8.3)') inCell%Surface
+        fmt_ = '("Voisins :"'// Repeat(',i5,";"',Cell_%NbSom)//")"
+        write(*,fmt=fmt_) Cell_%CNeigh(:)
+        print *,"------------"
+
+        fmt_ = '("Edges   :"'// Repeat(',i5,";"',Cell_%NbSom)//")"
+        write(*,fmt=fmt_) Cell_%Cell2Edg(:)
+        print *,"------------"
+
+        write(*,fmt='("Centre :",f8.3,";",f8.3)') Cell_%Center
+        write(*,fmt='("Surface:",f8.3)') Cell_%Surface
 
 
 
