@@ -16,10 +16,15 @@ module mod_Var
     INTEGER, ALLOCATABLE, DIMENSION(:) :: Sommets, CNeigh   ! Sommets assignée aux mailles et voisins des mailles
                                                                 ! Sommets0 et Cneigh0 sont de dimension (nb_cell0, maxneigh) où la 2e coordonée est le stockage
     INTEGER, ALLOCATABLE, DIMENSION(:) :: Cell2Edg            ! Pointer to EdgeTable
-    REAL(prec), ALLOCATABLE,DIMENSION(:,:) :: normal   ! normal et longueur des bords de la cellules
-    REAL(prec), DIMENSION(2) :: Barycenter, CircumCenter  ,Center          ! Coordonnées des centres des mailles du maillage , de dimension (nb_cell0, 2)
+    REAL(prec), ALLOCATABLE,DIMENSION(:,:) :: normal, Coord
+
+    REAL(prec), DIMENSION(2) :: Barycenter, CircumCenter, Centroid, Generator  ,StarCenter          ! Coordonnées des centres des mailles du maillage , de dimension (nb_cell0, 2)
     REAL(prec) :: Surface
     LOGICAL :: CIsOnBdr
+
+    INTEGER :: Nb_Quad
+    REAL(prec), ALLOCATABLE, DIMENSION(:,:) :: Quad_ver
+    REAL(prec), ALLOCATABLE, DIMENSION(:)   :: Quad_Wei
 
   END TYPE Cell
 
@@ -68,6 +73,9 @@ module mod_Var
 
 
   END TYPE MESH
+
+  INTEGER :: meth_quad  !(1 : )
+  INTEGER :: order_quad 
 
   REAL(prec), parameter :: eps0=0.1_prec**(2*prec-3)
   REAL(prec) :: nan 

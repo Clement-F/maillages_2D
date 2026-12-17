@@ -150,11 +150,13 @@ CONTAINS
 
         if (present(Verb)) then; if(Verb .AND. Verbose) then; 
           CALL Out_Cell(Tri)
-          print *,Mrk(Tri%CNeigh)
+          print *, Mrk(Tri%CNeigh)
+          print *, Tri%Sommets
+          print *, Msh%Coord(Tri%Sommets,:)
         end if;   end if  
 
         Mrk(iTri) = Mrk(0)+1
-        Coord_bary = Coord_Bary_FromTri(Tri, Msh, Point)
+        Coord_bary = Coord_Bary_FromTri(Tri, Point)
 
         IF(all(Coord_bary .LT. -eps0) ) STOP "ERROR POINT OR TRIANGLE WRONGLY DEFINED"
 
@@ -227,7 +229,7 @@ CONTAINS
     INTEGER :: k
 
 
-    Loc_Tri = Localise_Tri(Msh,Point)
+    Loc_Tri = Localise_Tri(Msh,Point,verb=verb)
     IF(Loc_Tri(1) .NE. 1) STOP "Point Not Found"
 
     ! initializing the pile
@@ -480,7 +482,7 @@ CONTAINS
       surface = Signed_Surface(Ver1,Ver2,Point);
 
       Tri = Void_cell
-      ALLOCATE(Tri%Sommets(3), Tri%CNeigh(3), Tri%Cell2Edg(3))
+      ALLOCATE(Tri%Sommets(3), Tri%CNeigh(3), Tri%Cell2Edg(3), Tri%Coord(3,2))
       if(surface< -eps0)  THEN ! triangle mal défini (mauvais sens)
         Tri%index = iTri_add
         Tri%NbSom = 3
@@ -577,6 +579,7 @@ CONTAINS
 
       ! CALL Out_Cell(Tri)
       
+      Tri%Coord(1:3,:) = Msh%Coord(Tri%Sommets(1:3),:)
       Msh%Cells(iTri) = Tri
       END IF
 
@@ -646,13 +649,13 @@ CONTAINS
     INTEGER :: NbCellMax, Nb_Ver, Nb_Edg
 
     sizeof_cavity=0; sizeof_boundary =0;
-    CALL digging_a_hole(Msh,Point, cavity);
+    CALL digging_a_hole(Msh,Point, cavity,verb=verb);
 
     if(sizeof_cavity == 0) STOP "ERROR : point already there \n"
 
     ALLOCATE(boundary(3*sizeof_cavity,3))
     boundary = 0
-    CALL Boundary_hole(Msh, Cavity, boundary ) 
+    CALL Boundary_hole(Msh, Cavity, boundary ,verb=verb) 
     
     if (present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"sizes :", sizeof_Cavity, sizeof_Boundary
@@ -831,8 +834,8 @@ CONTAINS
     END IF
 
     ! Flip Edge
-    ALLOCATE(nCell1%Sommets(3), nCell1%CNeigh(3), nCell1%Cell2Edg(3))
-    ALLOCATE(nCell2%Sommets(3), nCell2%CNeigh(3), nCell2%Cell2Edg(3))
+    ALLOCATE(nCell1%Sommets(3), nCell1%CNeigh(3), nCell1%Cell2Edg(3), nCell1%Coord(3,2))
+    ALLOCATE(nCell2%Sommets(3), nCell2%CNeigh(3), nCell2%Cell2Edg(3), nCell2%Coord(3,2))
 
     nCell1%index = Cell1%index; nCell2%index = Cell2%index
     nCell1%CRef = Cell1%CRef; nCell2%CRef = Cell2%CRef
@@ -846,6 +849,10 @@ CONTAINS
     If(Signed_surface(Coord_1,E2Coord,Coord_2) .GT. eps0) THEN; nCell2%Sommets(1:3) =   (/Ver_1,Edg(2),Ver_2/)
     ELSE;                                                       nCell2%Sommets(1:3) =   (/Ver_2,Edg(2),Ver_1/)
     ENDIF
+
+
+    nCell1%Coord(1:3,:) = Msh%Coord(nCell1%Sommets(1:3),:)
+    nCell2%Coord(1:3,:) = Msh%Coord(nCell2%Sommets(1:3),:)
 
     CALL Hash_suppr(Edg(1),Edg(2),nCell2%index, Msh)
     CALL Hash_suppr(Edg(1),Edg(2),nCell1%index, Msh)
@@ -1235,56 +1242,56 @@ CONTAINS
     ! If Edg is already part of the mesh -> add it to the boundary
     ! If it isn't force it and add it
     ! ----------------------------------
-      IMPLICIT NONE
-      TYPE(Mesh), INTENT(INOUT) :: Msh
-      INTEGER, DIMENSION(2), INTENT(IN) :: Edg
-      LOGICAL, INTENT(IN), OPTIONAL :: Verb
+    IMPLICIT NONE
+    TYPE(Mesh), INTENT(INOUT) :: Msh
+    INTEGER, DIMENSION(2), INTENT(IN) :: Edg
+    LOGICAL, INTENT(IN), OPTIONAL :: Verb
 
-      INTEGER :: i_hsh, i
-        TYPE(Cell) :: Cell_
-        REAL(Prec), DIMENSION(2) :: vect_dir, norm, pt_test
-        REAL(prec), DIMENSION(3) :: coord
-        INTEGER :: iCell, Ver
+    INTEGER :: i_hsh, i
+      TYPE(Cell) :: Cell_
+      REAL(Prec), DIMENSION(2) :: vect_dir, norm, pt_test
+      REAL(prec), DIMENSION(3) :: coord
+      INTEGER :: iCell, Ver
 
+    i_hsh = Hash_find(Edg(1),Edg(2),Msh)
+    IF(i_hsh == 0) THEN
+      CALL Force_Edge(Msh,Edg,Verb=verb)
       i_hsh = Hash_find(Edg(1),Edg(2),Msh)
-      IF(i_hsh == 0) THEN
-        CALL Force_Edge(Msh,Edg,Verb=verb)
-        i_hsh = Hash_find(Edg(1),Edg(2),Msh)
-        ! print *,'i_hsh',i_hsh, edg(:)
-      ELSE
-          IF(Msh%EIsOnbdr(i_hsh)) return
-      END IF
+      ! print *,'i_hsh',i_hsh, edg(:)
+    ELSE
+        IF(Msh%EIsOnbdr(i_hsh)) return
+    END IF
 
-      DO i=1,2; IF(.NOT. Msh%VIsOnBdr(Edg(i))) THEN 
-        Msh%VIsOnBdr(Edg(i)) = .TRUE.
-        Msh%Nb_VBdr = Msh%Nb_VBdr +1
-        Msh%VBdr(Msh%Nb_VBdr) = Edg(i)
-      END IF; END DO
+    DO i=1,2; IF(.NOT. Msh%VIsOnBdr(Edg(i))) THEN 
+      Msh%VIsOnBdr(Edg(i)) = .TRUE.
+      Msh%Nb_VBdr = Msh%Nb_VBdr +1
+      Msh%VBdr(Msh%Nb_VBdr) = Edg(i)
+    END IF; END DO
 
-      Msh%Nb_EBdr = Msh%Nb_EBdr +1
-      Msh%Bdr(Msh%Nb_EBdr,:) = Edg
-      Msh%EIsOnbdr(i_hsh) = .TRUE.
+    Msh%Nb_EBdr = Msh%Nb_EBdr +1
+    Msh%Bdr(Msh%Nb_EBdr,:) = Edg
+    Msh%EIsOnbdr(i_hsh) = .TRUE.
 
-        Vect_dir = Msh%Coord(Edg(2),:) - Msh%Coord(Edg(1),:)
-        norm(1) = vect_dir(2); norm(2) = -vect_dir(1)
+    Vect_dir = Msh%Coord(Edg(2),:) - Msh%Coord(Edg(1),:)
+    norm(1) = vect_dir(2); norm(2) = -vect_dir(1)
 
-        iCell = Msh%EdgNeigh(i_hsh,1); 
+    iCell = Msh%EdgNeigh(i_hsh,1); 
 
-        ! if (present(Verb).AND. Msh%EdgNeigh(i_hsh,2) .NE. 0) then; if(Verb .AND. Verbose) then; 
-        !   print *,"error, ADD_Bdr, boundary not on the edge", Edg
-        ! end if;   end if
+    ! if (present(Verb).AND. Msh%EdgNeigh(i_hsh,2) .NE. 0) then; if(Verb .AND. Verbose) then; 
+    !   print *,"error, ADD_Bdr, boundary not on the edge", Edg
+    ! end if;   end if
 
-        Cell_ = Msh%Cells(iCell)
-        
-        Ver = Edg2Ver(Edg,Cell_); Ver = FINDLOC(Cell_%Sommets(:),Ver,DIM=1)
+    Cell_ = Msh%Cells(iCell)
+    
+    Ver = Edg2Ver(Edg,Cell_); Ver = FINDLOC(Cell_%Sommets(:),Ver,DIM=1)
 
-        pt_test = (Msh%Coord(Edg(1),:) + Msh%Coord(Edg(2),:))*0.5_prec + norm
-        coord = Coord_Bary_FromTri(Cell_,Msh,pt_test)
+    pt_test = (Msh%Coord(Edg(1),:) + Msh%Coord(Edg(2),:))*0.5_prec + norm
+    coord = Coord_Bary_FromTri(Cell_,pt_test)
 
-        IF(coord(Ver) .LT. 1) THEN; 
-            Msh%EdgNeigh(i_hsh,1) = Msh%EdgNeigh(i_hsh,2); 
-            Msh%EdgNeigh(i_hsh,2) = iCell; 
-        ENDIF
+    IF(coord(Ver) .LT. 1) THEN; 
+        Msh%EdgNeigh(i_hsh,1) = Msh%EdgNeigh(i_hsh,2); 
+        Msh%EdgNeigh(i_hsh,2) = iCell; 
+    ENDIF
           
 
   END SUBROUTINE add_bdr
@@ -1341,10 +1348,12 @@ CONTAINS
     ! ils seront enlevée du maillage final
     Msh_D%Nb_Ver = 4;
 
-    epsi = 1._prec
 
-    Msh_D%x_deb = minval(msh%Coord(:,1)); Msh_D%x_fin = maxval(msh%Coord(:,1))
-    Msh_D%y_deb = minval(msh%Coord(:,2)); Msh_D%y_fin = maxval(msh%Coord(:,2))
+    Msh_D%x_deb = minval(msh%Coord(1:Msh%Nb_Ver,1)); Msh_D%x_fin = maxval(msh%Coord(1:Msh%Nb_Ver,1))
+    Msh_D%y_deb = minval(msh%Coord(1:Msh%Nb_Ver,2)); Msh_D%y_fin = maxval(msh%Coord(1:Msh%Nb_Ver,2))
+
+    ! epsi = 0.1_prec*max(abs(Msh_D%x_deb-Msh_D%x_fin),abs(Msh_D%y_deb-Msh_D%y_fin) )
+    epsi = 1._prec
 
     Msh_D%Coord(1,:) = (/Msh_D%x_deb -epsi, Msh_D%y_deb -epsi /)
     Msh_D%Coord(2,:) = (/Msh_D%x_deb -epsi, Msh_D%y_fin +epsi /)
@@ -1352,13 +1361,14 @@ CONTAINS
     Msh_D%Coord(4,:) = (/Msh_D%x_fin +epsi, Msh_D%y_fin +epsi /)
 
     IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
+      print *,"BOUNDING BOX"
       print *, Msh_d%x_deb, Msh_d%y_deb
       print *, Msh_d%x_fin, Msh_d%y_fin
     end if;   end if
     
 
-    ALLOCATE(Cell_%Sommets(3), Cell_%CNeigh(3), Cell_%Cell2Edg(3))
-    ALLOCATE(Cello%Sommets(3), Cello%CNeigh(3), Cello%Cell2Edg(3))
+    ALLOCATE(Cell_%Sommets(3), Cell_%CNeigh(3), Cell_%Cell2Edg(3), Cell_%Coord(3,2))
+    ALLOCATE(Cello%Sommets(3), Cello%CNeigh(3), Cello%Cell2Edg(3), Cello%Coord(3,2))
 
     Cell_%index = 1                   ; Cello%index = 2
     Cell_%NbSom = 3                   ; Cello%NbSom = 3
@@ -1368,6 +1378,9 @@ CONTAINS
     Cell_%Surface = 0                 ; Cello%Surface = 0
     Cell_%CRef = 1                    ; Cello%CRef = 1  
     Cell_%CNeigh(:) = (/0,0,2/)       ; Cello%CNeigh(:) = (/0,0,1/)
+
+    Cell_%Coord(1:3,:)=Msh_D%Coord((/3,2,1/),:)
+    Cello%Coord(1:3,:)=Msh_D%Coord((/2,3,4/),:)
     
     Msh_D%Cells(1) = Cell_             
     Msh_D%Cells(2) = Cello
@@ -1383,11 +1396,11 @@ CONTAINS
 
     DO i=1,Msh%Nb_Ver
       Point = Msh%Coord(i,:)
-      IF(present(Verb).AND. (mod(i,100) ==0)) then; if(Verb .AND. Verbose) then; 
+      IF(present(Verb).AND. (mod(i,1) ==0)) then; if(Verb .AND. Verbose) then; 
         write(*,fmt='("======================= adding ",i5,"e Point ", f8.3,f8.3," =================")') i, Msh%Coord(i,:)
       end if;   end if
 
-      CALL add_Point(Msh_D, Point, ALLOCATED =.TRUE.,Verb= .FALSE.)
+      CALL add_Point(Msh_D, Point, ALLOCATED =.TRUE.,verb=.FALSE.)
     END DO
 
     CALL msh_neighbors_Tri(Msh_D)
@@ -1444,8 +1457,8 @@ CONTAINS
     Color_suppr = 0
     Msh_D%Cells(:)%Cref = Msh_D%Cells(:)%color
 
-    CALL Write_vtk("carre_full.vtk",Msh_D)
-    Call WriteMesh("carre_full.mesh",Msh_D, Verb=verb)
+    ! CALL Write_vtk("carre_full.vtk",Msh_D)
+    ! Call WriteMesh("carre_full.mesh",Msh_D, Verb=verb)
 
     i = hash_find(1,2,Msh_D)
     i = Msh_D%LstObj(i,3)
@@ -1673,7 +1686,8 @@ CONTAINS
     ! RETURN : Mesh(Msh_New)
     ! ENTRY  : 2 Mesh(Msh, Msh_P), LOGICAL
     ! ----------------------------------
-    ! Takes in two mesh : one polygonal( Voronoi, Msh ) and one triangular (Primal, Msh_P)
+    ! Takes in two mesh : one polygonal( Voronoi, Msh ) and it's dual : one triangular (Primal, Msh_P) 
+    ! those are not affected by the routine
     ! Calculates the Barycenter of Msh
     ! Places the new mesh's cell's seed at the centroids of Msh and creates a triangular mesh based on that 
     ! It then calculates the Voronoi of this mesh
@@ -1697,7 +1711,7 @@ CONTAINS
       print *,"calcul Barycenter"
     end if;   end if
     
-    CALL Calc_Centroid(Msh_)
+    CALL Calc_Center(Msh_)
 
     IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"Barycenter calculated"
@@ -1707,35 +1721,43 @@ CONTAINS
     ! CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = Msh_P%Nb_EBdr,Nb_VBdr= Msh_P%Nb_VBdr,max_neigh_Ver= Msh_P%max_neigh_Ver)
     CALL ALLOCATE_Mesh(Msh_temp, Nb_Cell= 2, Nb_Ver= Msh_%Nb_Cell + Msh_%Nb_Vbdr, Nb_Edg=Msh_%Nb_edg, Nb_EBdr = Msh_P%Nb_EBdr,Nb_VBdr= Msh_P%Nb_VBdr,max_neigh_Ver= Msh_P%max_neigh_Ver)
 
-    Do n =1,Msh_%Nb_Cell
-      Msh_temp%Coord(n,:) = Msh_%Cells(n)%Barycenter(:)
+    Do n =1,Msh%Nb_Cell
+      Msh_temp%Coord(n,:) = Msh%Cells(n)%Centroid(:)
+      IF(Msh%Cells(n)%CIsOnBdr) Msh_temp%Coord(n,:) = Msh%Cells(n)%Generator
     END DO
 
-    ! Do n=1,Msh_%Nb_VBdr
-    !   i = n+ Msh_%NB_Cell
+    ! Do n=1,Msh%Nb_VBdr
+    !   i = n+ Msh%NB_Cell
+    !   print *,i
     !   Msh_temp%Coord(i,:) = Msh%Coord(Msh%VBdr(n),:)
     ! END DO
+    
 
     Msh_temp%Nb_Cell = 0
     Msh_temp%Nb_Edg  = Msh_P%Nb_EBdr
-    Msh_temp%Nb_Ver = Msh_%Nb_Cell 
+    Msh_temp%Nb_Ver = Msh_%Nb_Cell! + Msh%Nb_VBdr
     Msh_temp%Nb_EBdr= Msh_P%Nb_EBdr
     Msh_temp%Bdr =    Msh_P%Bdr 
     Msh_temp%VBdr =   Msh_P%VBdr
+
+    CALL WriteMesh("carre_comp.mesh",Msh_temp)
 
     IF(present(Verb)) then; if(Verb .AND. Verbose) then; 
       print *,"Nb_Ver :",Msh_temp%Nb_Ver
     end if;   end if
 
-    CALL Mesh_Creation(Msh_temp,Msh_2, Verb=Verb)
+
+    CALL Mesh_Creation(Msh_temp,Msh_2, verb=.FALSE.)
 
     CALL msh_neighbors_Tri(Msh_2, Verb=verb)
     ! CALL Normal_Correction_OnBdr(Msh_2, Verb=verb)
     CALL Calc_center(Msh_2)
     CALL Calc_Surface(Msh_2)
 
-    CALL Voronoi(Msh_2, Msh_New, Bdr_Cell= .True., Verb=Verb)
+    CALL Voronoi(Msh_2, Msh_New, Bdr_Cell= .TRUE., Verb=.FALSE.)
     
+    Msh_New%Nb_Cell = Size(Msh_New%Cells(:))
+    Msh_New%Nb_Ver  = Size(Msh_New%coord(:,1))
     
 
   END SUBROUTINE Lloyd

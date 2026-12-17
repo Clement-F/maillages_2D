@@ -60,7 +60,8 @@ CONTAINS
 
         det = v1(1)*v2(2)-v1(2)*v2(1)
         IF(present(v3)) &
-            & det = v1(1)*v2(2)*v3(3) + v1(2)*v2(3)*v3(1) + v1(3)*v2(1)*v3(2) - v1(3)*v2(2)*v3(1) - v2(3)*v3(2)*v1(1) - v3(3)*v1(2)*v2(1)
+            & det = v1(1)*v2(2)*v3(3) + v1(2)*v2(3)*v3(1) + v1(3)*v2(1)*v3(2) &
+            &     - v1(3)*v2(2)*v3(1) - v2(3)*v3(2)*v1(1) - v3(3)*v1(2)*v2(1)
     END FUNCTION det
 
     FUNCTION normalized(vect) 
@@ -191,7 +192,7 @@ CONTAINS
 
     END FUNCTION Coord_Bary
 
-    FUNCTION Coord_Bary_FromTri(iTri,Msh,P)  
+    FUNCTION Coord_Bary_FromTri(iTri,P)  
         !-----------------------------------------------------------
         ! RETURN : 3-DIM Real
         ! ENTRY  : 1 Cell, 1 Mesh, 1 3-DIM Real
@@ -200,14 +201,13 @@ CONTAINS
         !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(Cell) :: iTri
-        TYPE(Mesh) :: Msh
         REAL(prec), DIMENSION(2), INTENT(IN) :: P
         REAL(prec), DIMENSION(3) :: Coord_Bary_FromTri
         REAL(prec), DIMENSION(2) :: A,B,C
 
-        A = Msh%Coord(iTri%Sommets(1),:)
-        B = Msh%Coord(iTri%Sommets(2),:)
-        C = Msh%Coord(iTri%Sommets(3),:)
+        A = iTri%Coord(1,:)
+        B = iTri%Coord(2,:)
+        C = iTri%Coord(3,:)
 
         Coord_Bary_FromTri(1) = Signed_Surface(B,C,P)/Signed_Surface(A,B,C)
         Coord_Bary_FromTri(2) = Signed_Surface(C,A,P)/Signed_Surface(A,B,C)
@@ -241,32 +241,71 @@ CONTAINS
         !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(MESH), INTENT(INOUT) :: Msh
-        TYPE(Cell) :: iTri
-        INTEGER :: i
+        TYPE(Cell) :: iCell
+        INTEGER :: i,j
+        INTEGER :: entry_point
         REAL(prec), DIMENSION(2) :: A, B, C
+        REAL(prec) :: surf_tri
         
         ! Circumscribed circle Msh%Center
         DO i = 1, Msh%Nb_Cell
-            iTri = Msh%Cells(i)
+            iCell = Msh%Cells(i)
 
-            A = Msh%Coord(iTri%Sommets(1),:)
-            B = Msh%Coord(iTri%Sommets(2),:)
-            C = Msh%Coord(iTri%Sommets(3),:)
-            iTri%CircumCenter(:) = Circumcenter(A, B, C)
+            IF(iCell%NbSom  == 1) THEN
+                print *,"Cell with 1 vertex, calc_center"
+                iCell%Barycenter(:) = iCell%Coord(1,:)
+                iCell%Centroid(:)   = iCell%Coord(1,:)
+                iCell%StarCenter(:) = iCell%Coord(1,:)
+            ENDIF
+            IF(iCell%NbSom  == 2) THEN
+                print *,"Cell with 2 vertex, calc_center"
+                iCell%Barycenter(:) = Sum(iCell%Coord(1,:))/2
+                iCell%Centroid(:)   = sum(iCell%Coord(1,:))/2
+                iCell%StarCenter(:) = sum(iCell%Coord(1,:))/2
+            ENDIF
+            IF(iCell%NbSom  == 3) THEN
+                A = Msh%Coord(iCell%Sommets(1),:)
+                B = Msh%Coord(iCell%Sommets(2),:)
+                C = Msh%Coord(iCell%Sommets(3),:)
+                iCell%CircumCenter(:)   = Circumcenter(A, B, C)
 
-            ! IF(.NOT. Is_inside_triangle(A, B, C, Msh%Center(iTri,:)) .AND. Msh%CIsOnBdr(iTri) ) THEN
-            !     print *, "Circumcenter is outside the triangle for cell ", iTri
-            !     Msh%Center(iTri,1) = Sum(Msh%Coord(Msh%Sommets(iTri,1:3),1)) / 3.0_prec
-            !     Msh%Center(iTri,2) = Sum(Msh%Coord(Msh%Sommets(iTri,1:3),2)) / 3.0_prec
-            ! END IF
+                iCell%BaryCenter(1)     = Sum(Msh%Coord(iCell%Sommets(1:3),1)) / 3.0_prec
+                iCell%BaryCenter(2)     = Sum(Msh%Coord(iCell%Sommets(1:3),2)) / 3.0_prec
 
-            iTri%BaryCenter(1) = Sum(Msh%Coord(iTri%Sommets(1:3),1)) / 3.0_prec
-            iTri%BaryCenter(2) = Sum(Msh%Coord(iTri%Sommets(1:3),2)) / 3.0_prec
+                iCell%StarCenter        = iCell%BaryCenter         ! <- à changer, projection sur le maillage pour le bord
+                iCell%Centroid          = iCell%BaryCenter
+            END IF
 
-            iTri%Center = iTri%BaryCenter
-            ! iTri%Center = iTri%BaryCenter
+            IF(iCell%NbSom .GT. 3) THEN
 
-            Msh%Cells(iTri%index) = iTri
+                iCell%Centroid = 0._prec
+                iCell%Surface = 0._prec
+
+                iCell%BaryCenter(1)     = Sum(Msh%Coord(iCell%Sommets(1:3),1)) / iCell%NbSom
+                iCell%BaryCenter(2)     = Sum(Msh%Coord(iCell%Sommets(1:3),2)) / iCell%NbSom
+
+                DO j=1,iCell%NbSom
+                A = Msh%Coord(iCell%Sommets(mod(j,   iCell%NbSom)+1),:)
+                B = Msh%Coord(iCell%Sommets(mod(j+1, iCell%NbSom)+1),:)
+
+                surf_tri = det(A,B)/2._prec
+                iCell%Surface       = iCell%Surface  + Surf_tri
+
+                iCell%Centroid(1) = iCell%Centroid(1) + (A(1)+B(1))*surf_tri
+                iCell%Centroid(2) = iCell%Centroid(2) + (A(2)+B(2))*surf_tri
+                END DO
+
+                iCell%Centroid(:) = iCell%Centroid(:)/(3*iCell%Surface + eps0)
+
+                IF(iCell%CIsOnBDr .AND. .NOT. IsConvex(iCell)) THEN
+                    iCell%StarCenter(:) = iCell%Coord(Point_Entrant(iCell),:)
+                ELSE 
+                    iCell%StarCenter(:) = iCell%Centroid(:)
+                END IF                
+            END IF
+            
+
+            Msh%Cells(iCell%index) = iCell
         END DO
 
     END SUBROUTINE Calc_center
@@ -319,7 +358,7 @@ CONTAINS
         nCell = Msh%Cells(n)
 
         IF(.NOT. nCell%CIsOnBdr) THEN
-            nCell%BaryCenter = 0._prec
+            nCell%Centroid = 0._prec
             nCell%Surface = 0._prec
             DO i=1,nCell%NbSom
             A = Msh%Coord(nCell%Sommets(mod(i,   nCell%NbSom)+1),:)
@@ -329,12 +368,12 @@ CONTAINS
 
             nCell%Surface     = nCell%Surface  + Surf_tri
 
-            nCell%BaryCenter(1) = nCell%BaryCenter(1) + (A(1)+B(1))*surf_tri
-            nCell%BaryCenter(2) = nCell%BaryCenter(2) + (A(2)+B(2))*surf_tri
+            nCell%Centroid(1) = nCell%Centroid(1) + (A(1)+B(1))*surf_tri
+            nCell%Centroid(2) = nCell%Centroid(2) + (A(2)+B(2))*surf_tri
             END DO
-            nCell%BaryCenter(:) = nCell%BaryCenter(:)/(3*nCell%Surface + eps0)
+            nCell%Centroid(:) = nCell%Centroid(:)/(3*nCell%Surface + eps0)
         ELSE 
-            nCell%BaryCenter = nCell%Center
+            nCell%Centroid = nCell%StarCenter
         END IF
 
         ! print *,nCell%Centroid
@@ -352,7 +391,6 @@ CONTAINS
 
 
     END SUBROUTINE Calc_Centroid
-
 
     FUNCTION Circumcenter(A, B, C)                                    
         !-----------------------------------------------------------
@@ -606,7 +644,7 @@ CONTAINS
 
     END SUBROUTINE hash_suppr
 
-    FUNCTION IsConvex(nCell, Msh)                                    
+    FUNCTION IsConvex(nCell)                                    
         !-----------------------------------------------------------
         !   RETURN : LOGICAL
         !   ENTRY  : Cell ; Mesh
@@ -617,29 +655,27 @@ CONTAINS
         !-----------------------------------------------------------
         IMPLICIT NONE
         TYPE(Cell), INTENT(IN) :: nCell
-        TYPE(MESH), INTENT(IN) :: Msh
         REAL(prec),DIMENSION(2) :: Coord_i,Coord_ip, Coord_j,Coord_jp, Coord_k
         REAL(prec),DIMENSION(2) :: i_To_j, j_To_k
         LOGICAL :: IsConvex
-        INTEGER :: iVer,ipVer,jVer,jpVer,kVer
         INTEGER :: i,j
 
         IsConvex = .TRUE.
+        IF(nCell%NbSom .LT. 4) return
+        ! print *, nCell%Coord(:,1)
+        ! print *, nCell%Coord(:,2)
 
         DO i=1,nCell%NbSom
 
-        iVer = nCell%Sommets(mod(i  ,nCell%NbSom)+1)
-        ipVer= nCell%Sommets(mod(i+1,nCell%NbSom)+1)
-        Coord_i = Msh%Coord(iVer,:)
-        Coord_ip= Msh%Coord(ipVer,:)
+        Coord_i = nCell%Coord(mod(i  ,nCell%NbSom)+1,:)
+        Coord_ip= nCell%Coord(mod(i+1  ,nCell%NbSom)+1,:)
 
         DO j=i,nCell%NbSom
 
-        jVer = nCell%Sommets(mod(j  ,nCell%NbSom)+1)
-        jpVer= nCell%Sommets(mod(j+1,nCell%NbSom)+1)
-        Coord_j = Msh%Coord(jVer,:)
-        Coord_jp= Msh%Coord(jpVer,:)
+        Coord_j = nCell%Coord(mod(j  ,nCell%NbSom)+1,:)
+        Coord_jp= nCell%Coord(mod(j+1  ,nCell%NbSom)+1,:)
 
+        ! print *,i,j
         IF(CheckIntersect(Coord_i,Coord_ip, Coord_j,Coord_jp)) THEN
             IsConvex = .FALSE.
             RETURN
@@ -650,12 +686,9 @@ CONTAINS
 
         DO i=1,nCell%NbSom
 
-            iVer = nCell%Sommets(mod(i  ,nCell%NbSom)+1)
-            jVer = nCell%Sommets(mod(i+1,nCell%NbSom)+1)
-            kVer = nCell%Sommets(mod(i+2,nCell%NbSom)+1)
-            Coord_i = Msh%Coord(iVer,:)
-            Coord_j = Msh%Coord(jVer,:)
-            Coord_k = Msh%Coord(kVer,:)
+            Coord_i = nCell%Coord(mod(i  ,nCell%NbSom)+1,:)
+            Coord_j = nCell%Coord(mod(i+1,nCell%NbSom)+1,:)
+            Coord_k = nCell%Coord(mod(i+2,nCell%NbSom)+1,:)
             i_To_j = Coord_j-Coord_i
             j_To_k = Coord_k-Coord_j
 
@@ -667,6 +700,34 @@ CONTAINS
         END DO
 
     END FUNCTION IsConvex
+
+    FUNCTION Point_Entrant(nCell)
+        IMPLICIT NONE
+        INTEGER :: Point_Entrant
+        TYPE(Cell) :: nCell
+        INTEGER :: i
+        REAL(prec),DIMENSION(2) :: Coord_i,Coord_j,Coord_k
+        REAL(prec),DIMENSION(2) :: i_To_j, j_To_k
+
+        Point_Entrant = -1
+
+        DO i=1,nCell%NbSom
+
+            Coord_i = nCell%Coord(mod(i  ,nCell%NbSom)+1,:)
+            Coord_j = nCell%Coord(mod(i+1,nCell%NbSom)+1,:)
+            Coord_k = nCell%Coord(mod(i+2,nCell%NbSom)+1,:)
+            i_To_j = Coord_j-Coord_i
+            j_To_k = Coord_k-Coord_j
+
+            IF(det(i_To_j,j_To_k) < -eps0) THEN
+                Point_Entrant = mod(i+1,nCell%NbSom)+1
+                RETURN
+            END IF
+
+        END DO
+
+
+    END FUNCTION
 
     SUBROUTINE Fuse_cells(i_Cell,j_Cell,Msh,verb)           
         !-----------------------------------------------------------
@@ -767,7 +828,8 @@ CONTAINS
         Msh%max_neigh_Cell = max(Msh%max_neigh_Cell, iCell%NbSom)
 
         nCell%index = iCell%index
-        nCell%center= (iCell%Center + jCell%Center)/2._prec
+        nCell%BaryCenter= (iCell%BaryCenter + jCell%BaryCenter)/2._prec
+        nCell%Centroid  = (iCell%Centroid   + jCell%Centroid)  /2._prec
         Msh%Cells(iCell%index) = nCell
         Msh%Cells(jCell%index) = Msh%Cells(Msh%Nb_Cell)
         msh%Cells(jCell%index)%index = j_Cell
@@ -1180,7 +1242,7 @@ CONTAINS
         write(*,fmt=fmt_) Cell_%Cell2Edg(:)
         print *,"------------"
 
-        write(*,fmt='("Centre :",f8.3,";",f8.3)') Cell_%Center
+        write(*,fmt='("Centre :",f8.3,";",f8.3)') Cell_%StarCenter
         write(*,fmt='("Surface:",f8.3)') Cell_%Surface
 
 

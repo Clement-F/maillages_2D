@@ -44,6 +44,14 @@ mod_Delaunay.o mod_Delaunay.mod : mod_Delaunay.F90 mod_mesh.mod
 	$(COMP) $(FFLAGS) $(OTPS) -c $<
 	touch mod_Delaunay.mod
 
+mod_quad.o mod_quad.mod : mod_quad.F90 mod_mesh.mod
+	$(COMP) $(FFLAGS) $(OTPS) -c $<
+	touch mod_quad.mod
+
+mod_function.o mod_function.mod: mod_function.F90 precis.mod ;
+	$(COMP) $(FFLAGS) $(OTPS) -c $<
+	touch mod_function.mod
+
 mod_divers.o mod_divers.mod: mod_divers.F90 precis.mod mod_var.mod;
 	$(COMP) $(FFLAGS) $(OTPS) -c $<
 	touch mod_divers.mod

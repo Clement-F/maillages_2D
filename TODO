@@ -11,5 +11,6 @@ Optimisation code Voronoi Brd_Cell
 MAJ du calcul des Centroides
 Check Boundary deleting cells
 
-Litt
-Voir quad sur polygone
+TH
+savoir écrire une quad sur une maille physique
+Stocker les points/poids dans les cellules physique
